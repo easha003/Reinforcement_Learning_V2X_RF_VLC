@@ -972,12 +972,27 @@ Train reproducible policies gradually, selecting checkpoints by validation relia
          infeasible in every cell; the nominal cell is 130.32 times the exact
          target. The override nevertheless authorizes separately labeled
          exploratory training, not an exact-feasibility claim.
-     - [ ] Freeze the exact nominal exploratory PPO configuration—2.0 ms QPSK,
+     - [x] Freeze the exact nominal exploratory PPO configuration—2.0 ms QPSK,
        independent-ideal zero-loss MRC, wide optical, 4x full-carrier capacity,
        nominal sensing, and contract fallback—then run a bounded smoke campaign
        before any full multi-seed training. Evaluate learning against the
        realizable joint oracle rather than claiming that PPO can reach
        `1e-4`; keep the test split closed.
+       - [x] Promote RF capacity, sensing band, and receive diversity into the
+         resolved trainer configuration; preserve historical hashes whenever
+         the new explicit fields equal the former SISO/one-carrier/nominal
+         defaults, while keeping every non-default exploratory value
+         hash-bearing.
+       - [x] Freeze the exact `300 B / 10 ms / 1e-4` physical profile and an
+         explicitly non-claim-bearing `5e-2 -> 3e-2 -> 2e-2` exploratory
+         curriculum. The final `2e-2` training budget is above the nominal
+         realizable joint-oracle floor (`1.303173e-2`); it does not replace the
+         service/evaluation target.
+       - [x] Run the fresh seed-1001 three-density smoke gate. It produced
+         6,824 rollout transitions, 5,342 learning rows, all nine actions, 60
+         optimizer steps, finite JSON metrics, directionally correct dual
+         updates, and a hash-verified restorable checkpoint. See
+         `PHASE8_EXPLORATORY_PPO_PROFILE_AND_SMOKE.md`.
 5. [x] Apply the reliability curriculum:
 
    ```text

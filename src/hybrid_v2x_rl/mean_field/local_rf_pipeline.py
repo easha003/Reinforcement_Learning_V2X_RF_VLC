@@ -20,7 +20,7 @@ from hybrid_v2x_rl.channels.rf.model import RFPropagationResult
 from hybrid_v2x_rl.config.models import ProjectConfig
 from hybrid_v2x_rl.core.errors import HybridV2XError
 from hybrid_v2x_rl.core.geometry import OrientedRectangle
-from hybrid_v2x_rl.env.assembly import build_rf_channel
+from hybrid_v2x_rl.env.assembly import build_rf_channel, configured_sensitivity_band
 from hybrid_v2x_rl.mean_field.action_ledger import FrameActionLedger
 from hybrid_v2x_rl.mean_field.endpoint_rf_schedule import FrameEndpointRFSchedule
 from hybrid_v2x_rl.mean_field.frames import PopulationFrame
@@ -236,20 +236,21 @@ class LocalRFPhysicsModel:
         cls,
         config: ProjectConfig,
         *,
-        sensitivity_band: SensitivityBand = SensitivityBand.NOMINAL,
+        sensitivity_band: SensitivityBand | None = None,
         collision_subchannels: int | None = None,
     ) -> LocalRFPhysicsModel:
         if not isinstance(config, ProjectConfig):
             raise LocalRFPipelineError("local RF physics requires ProjectConfig")
+        resolved_band = sensitivity_band or configured_sensitivity_band(config)
         rf = build_rf_channel(
             config,
-            band=sensitivity_band,
+            band=resolved_band,
             collision_subchannels=collision_subchannels,
         )
         return cls(
             response_model=LocalRFResponseModel(
                 parameters=rf.collision,
-                sensitivity_band=sensitivity_band,
+                sensitivity_band=resolved_band,
                 attempt_airtime_s=float(config.rf.timing.airtime_s),
             ),
             buildings=sensing_buildings_from_config(config),

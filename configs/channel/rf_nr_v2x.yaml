@@ -26,6 +26,15 @@ rf:
   spatially_correlated_shadowing: true
   temporally_correlated_fading: true
   calibration_artifact: "artifacts/calibration/rf/mode2-v1"
+  # One complete 10 MHz, 24-RB carrier allocation.  These fields are explicit
+  # so the standard trainer cannot silently differ from physical diagnostics.
+  full_carrier_resources: 1
+  sensing_band: "nominal"
+  receive_diversity:
+    antenna_count: 1
+    combining_rule: "none"
+    branch_correlation: 0.0
+    implementation_loss_db: 0.0
   timing:
     # One 0.5-ms slot per attempt at 16QAM.  24 RB at 30 kHz SCS gives 2,419
     # data resource elements per slot after the declared 40% overhead, so

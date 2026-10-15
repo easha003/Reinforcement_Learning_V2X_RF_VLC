@@ -95,7 +95,7 @@ def test_other_environment_fields_still_change_the_hash() -> None:
     assert config_hash(changed) != config_hash(config)
 
 
-def test_hashed_data_omits_only_the_declared_paths() -> None:
+def test_hashed_data_omits_declared_paths_and_legacy_equivalent_defaults() -> None:
     config = load_headline_config(PROJECT_ROOT)
     digested = hashed_data(config)
     complete = canonical_data(config)
@@ -105,6 +105,32 @@ def test_hashed_data_omits_only_the_declared_paths() -> None:
     assert "splits" in complete["environment"]
     assert set(digested) == set(complete)
     assert set(digested["environment"]) == set(complete["environment"]) - {"splits"}
+    assert set(digested["rf"]) == set(complete["rf"]) - {
+        "full_carrier_resources",
+        "sensing_band",
+        "receive_diversity",
+    }
+    assert set(digested["training"]) == set(complete["training"]) - {
+        "constraint_claim"
+    }
+
+
+def test_nondefault_configured_rf_controls_remain_hash_bearing() -> None:
+    base = canonical_data(load_headline_config(PROJECT_ROOT))
+    edited = copy.deepcopy(base)
+    edited["rf"]["full_carrier_resources"] = 4
+    edited["rf"]["receive_diversity"] = {
+        "antenna_count": 2,
+        "branch_correlation": 0.0,
+        "combining_rule": "maximum-ratio-combining",
+        "implementation_loss_db": 0.0,
+    }
+
+    assert config_hash(edited) != config_hash(base)
+    assert scope_hash(edited, "mobility_trace") == scope_hash(base, "mobility_trace")
+    assert scope_hash(edited, "policy_environment") != scope_hash(
+        base, "policy_environment"
+    )
 
 
 def test_excluded_path_absent_from_an_unrelated_mapping_is_a_noop() -> None:

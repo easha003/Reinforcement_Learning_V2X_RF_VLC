@@ -12,7 +12,10 @@ from hybrid_v2x_rl.artifacts.store import ArtifactStore
 from hybrid_v2x_rl.channels.rf.collision import SensitivityBand
 from hybrid_v2x_rl.channels.rf.diversity import RFReceiveDiversity
 from hybrid_v2x_rl.config.hashing import config_hash
-from hybrid_v2x_rl.config.loader import load_headline_config
+from hybrid_v2x_rl.config.loader import (
+    load_exploratory_ppo_config,
+    load_headline_config,
+)
 from hybrid_v2x_rl.core.policy_actions import PolicyAction
 from hybrid_v2x_rl.mean_field.baselines import (
     BASELINE_ALWAYS_RF,
@@ -521,6 +524,74 @@ def test_receive_diversity_flows_through_the_authoritative_pair_local_path(
         assert mrc.decoding_failure_probability <= (
             baseline.decoding_failure_probability
         )
+
+
+def test_exploratory_physics_is_used_without_evaluation_only_overrides(
+    tmp_path: Path,
+) -> None:
+    class FixedRF:
+        name = "configured-exploratory-rf-probe"
+        requires_oracle_truth = False
+
+        def select_actions(self, decision, *, channel_truth):
+            assert channel_truth is None
+            return tuple(
+                PolicyAction.RF_1 if row.usable else None
+                for row in decision.actor_frame.rows
+            )
+
+    config = load_exploratory_ppo_config(Path.cwd())
+    times = tuple(0.05 * index for index in range(7))
+    artifact = MobilityTraceWriter(
+        ArtifactStore(tmp_path / "exploratory-artifacts"),
+        rows_per_part=7,
+    ).write(
+        trace_id=TRACE_ID,
+        vehicles=[
+            _vehicle(time_s, vehicle_index)
+            for time_s in times
+            for vehicle_index in range(1, 5)
+        ],
+        signals=(),
+        pairs=(
+            _pair("pair-a", "veh-1", "veh-2", 0.0, 0.3, "route_diverged"),
+            _pair("pair-b", "veh-2", "veh-3", 0.1, 0.3, "trace_end"),
+            _pair("pair-c", "veh-3", "veh-4", 0.0, 0.2, "max_duration"),
+        ),
+        network_definition="{}",
+        route_definition="{}",
+        resolved_config_yaml="test: exploratory-configured-rollout\n",
+        config_hash=config_hash(config),
+        code_version="test",
+        random_seeds={"mobility": 13},
+    )
+    exploratory_source = FrameTraceSource.discover(
+        artifact.path,
+        expected_split="train",
+    )
+    configured = run_policy_rollout_with_state(
+        config,
+        exploratory_source,
+        policy=FixedRF(),
+        environment_seed=81,
+        max_frames=2,
+    )
+    explicit = run_policy_rollout_with_state(
+        config,
+        exploratory_source,
+        policy=FixedRF(),
+        environment_seed=81,
+        max_frames=2,
+        sensitivity_band=SensitivityBand.NOMINAL,
+        collision_subchannels=4,
+        receive_diversity=RFReceiveDiversity.two_branch_mrc(
+            branch_correlation=0.0,
+            implementation_loss_db=0.0,
+        ),
+    )
+
+    assert configured.report == explicit.report
+    assert configured.normalization_state == explicit.normalization_state
 
 
 def test_causal_policy_cannot_request_control_of_unusable_rows(config, source) -> None:

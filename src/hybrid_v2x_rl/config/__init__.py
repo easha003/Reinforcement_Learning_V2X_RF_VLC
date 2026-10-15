@@ -9,8 +9,10 @@ from hybrid_v2x_rl.config.hashing import (
 )
 from hybrid_v2x_rl.config.loader import (
     deep_merge,
+    exploratory_ppo_config_layers,
     headline_config_layers,
     load_config,
+    load_exploratory_ppo_config,
     load_headline_config,
     load_yaml_file,
 )
@@ -28,6 +30,7 @@ from hybrid_v2x_rl.config.models import (
     ProjectConfig,
     ProjectMetadataConfig,
     RFConfig,
+    RFReceiveDiversityConfig,
     ServiceConfig,
     TrainingConfig,
     VLCConfig,
@@ -52,6 +55,7 @@ __all__ = [
     "ProjectConfig",
     "ProjectMetadataConfig",
     "RFConfig",
+    "RFReceiveDiversityConfig",
     "ServiceConfig",
     "TrainingConfig",
     "VLCConfig",
@@ -61,8 +65,10 @@ __all__ = [
     "hashed_data",
     "config_hash",
     "deep_merge",
+    "exploratory_ppo_config_layers",
     "headline_config_layers",
     "load_config",
+    "load_exploratory_ppo_config",
     "load_headline_config",
     "load_yaml_file",
     "validate_project_config",

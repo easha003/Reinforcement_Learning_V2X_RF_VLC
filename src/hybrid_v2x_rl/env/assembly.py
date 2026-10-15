@@ -41,6 +41,24 @@ _AMBIENT: dict[str, AmbientCondition] = {
 }
 
 
+def configured_sensitivity_band(config: ProjectConfig) -> SensitivityBand:
+    """Return the collision-sensing band carried by the run configuration."""
+
+    return SensitivityBand(config.rf.sensing_band)
+
+
+def configured_receive_diversity(config: ProjectConfig) -> RFReceiveDiversity:
+    """Materialize the configured RF receiver without an evaluation-only override."""
+
+    profile = config.rf.receive_diversity
+    if profile.combining_rule == "none":
+        return RFReceiveDiversity.siso()
+    return RFReceiveDiversity.two_branch_mrc(
+        branch_correlation=profile.branch_correlation,
+        implementation_loss_db=profile.implementation_loss_db,
+    )
+
+
 def build_rf_channel(
     config: ProjectConfig,
     *,
@@ -59,10 +77,21 @@ def build_rf_channel(
     four would silently claim four times the blocklength it has.
     """
 
+    resolved_band = band or configured_sensitivity_band(config)
+    resolved_resources = (
+        config.rf.full_carrier_resources
+        if collision_subchannels is None
+        else collision_subchannels
+    )
+    resolved_receive_diversity = (
+        configured_receive_diversity(config)
+        if receive_diversity is None
+        else receive_diversity
+    )
     bits_per_element = BITS_PER_RESOURCE_ELEMENT[config.rf.modulation]
     channel_uses = int(config.rf.available_coded_bits() / bits_per_element)
     collision = headline_parameters(
-        band or SensitivityBand.NOMINAL,
+        resolved_band,
         # What this profile actually commits per packet, not a default.
         committed_airtime_s=config.rf.timing.airtime_s
         * config.service.rf_attempts_per_packet,
@@ -74,14 +103,13 @@ def build_rf_channel(
         # that allocation produces, not the one it started from.
         rf_usage_fraction=rf_usage_fraction,
     )
-    if collision_subchannels is not None:
-        if (
-            not isinstance(collision_subchannels, int)
-            or isinstance(collision_subchannels, bool)
-            or collision_subchannels < 1
-        ):
-            raise ValueError("collision_subchannels must be a positive integer")
-        collision = replace(collision, subchannels=collision_subchannels)
+    if (
+        not isinstance(resolved_resources, int)
+        or isinstance(resolved_resources, bool)
+        or resolved_resources < 1
+    ):
+        raise ValueError("collision_subchannels must be a positive integer")
+    collision = replace(collision, subchannels=resolved_resources)
     return NRV2XChannel(
         carrier_hz=config.rf.carrier_hz,
         bandwidth_hz=config.rf.bandwidth_hz,
@@ -89,11 +117,7 @@ def build_rf_channel(
         blocklength=channel_uses,
         information_bits=(config.service.payload_bytes + config.rf.timing.framing_overhead_bytes) * 8,
         collision=collision,
-        receive_diversity=(
-            RFReceiveDiversity.siso()
-            if receive_diversity is None
-            else receive_diversity
-        ),
+        receive_diversity=resolved_receive_diversity,
     )
 
 
@@ -201,4 +225,6 @@ __all__ = [
     "build_rollout",
     "build_timing",
     "build_vlc_channel",
+    "configured_receive_diversity",
+    "configured_sensitivity_band",
 ]
