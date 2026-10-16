@@ -5,8 +5,9 @@
 - Repository: `Reinforcement_Learning_V2X_RF_VLC`
 - Development branch: `vlc-diversity-frontier`
 - Branch point: `0b73220` (`Fix A/B structural trace precondition`)
-- Status: VD0 completed on 2026-10-15 after synchronizing current `main`
-  commit `e9ebae0`; no VLC physics or experiment result has been changed.
+- Status: VD1 completed on 2026-10-16 after exact fixed-action and
+  propagation-tail reconciliation. No new VLC physical candidate has yet been
+  evaluated; VD2 is active.
 - Main-line relationship: this is a side project. GitHub `main` remains the
   corrected pair-local PPO path and is not advanced by side-project work until
   a reviewed merge decision is made.
@@ -160,23 +161,26 @@ evaluating zero channel frames.
 
 ### VD1 — VLC failure and complementarity audit
 
-- [ ] Reproduce the current 10 ms VLC, RF-n, and DUP-n risks exactly.
-- [ ] Partition VLC misses by complete occlusion, receiver FOV, transmitter
+- [x] Reproduce the current 10 ms VLC, RF-n, and DUP-n risks exactly.
+- [x] Partition VLC misses by complete occlusion, receiver FOV, transmitter
   beam coverage, and clear-path decoding.
-- [ ] Report every partition by density, actor usability, RF propagation class,
+- [x] Report every partition by density, actor usability, RF propagation class,
   and local-load regime.
-- [ ] Compute RF-risk-weighted VLC miss probability, because VLC matters most
+- [x] Compute RF-risk-weighted VLC miss probability, because VLC matters most
   on rows where RF is likely to fail.
-- [ ] Measure the current complementarity gain
+- [x] Measure the current complementarity gain
   `1 - risk(DUP-n) / risk(RF-n)` for every retry count and density.
-- [ ] Identify the minimum set of material rows each candidate mechanism must
+- [x] Identify the minimum set of material rows each candidate mechanism must
   rescue to move below `1e-4`.
 
 Gate: the audit must reconcile exactly with the existing A/B and propagation
 tail artifacts before a new physical candidate is evaluated.
 
 Deliverable: `docs/VLC_DIVERSITY_BASELINE_AUDIT.md` and a versioned JSON
-artifact.
+artifact. Completed evidence is recorded in
+`docs/VLC_DIVERSITY_BASELINE_AUDIT.md`; all 27 fixed-action/density cells and
+61,688 propagation-tail transitions reconciled, while no isolated Stage A--D
+mechanism had enough perfect-rescue mass to reach `1e-4`.
 
 ### VD2 — VLC diversity contract
 
@@ -313,6 +317,7 @@ V-VLC complementarity.
 
 ## Immediate next task
 
-Implement VD0's machine-readable declaration and dry-run validator, then begin
-VD1 by reproducing and decomposing the current 10 ms VLC contribution. No new
-VLC candidate should be implemented before that baseline audit is frozen.
+Complete VD2 by freezing the branch-resolved VLC physical, randomness,
+resource, and action contract. No new VLC candidate may be evaluated until the
+VD2 validator proves that shared failures, timing, optical power, activation
+cost, and the nine-action meaning are explicit.
