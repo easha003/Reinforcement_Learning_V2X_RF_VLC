@@ -1,0 +1,220 @@
+schema: "hybrid-rf-vlc-rl.vlc-diversity-physical-contract.v1"
+frozen_date: "2026-10-16"
+
+objective:
+  payload_bytes: 300
+  deadline_s: 0.010
+  predecision_lead_s: 0.0001
+  miss_budget: 0.0001
+  densities_vehicles_per_lane_km: [10.0, 20.0, 30.0]
+  required_split: "validation"
+
+evidence:
+  frontier_declaration:
+    path: "configs/evaluation/vlc_diversity_frontier.yaml"
+    sha256: "771ee8e8d264c48851118940b9a9f44ad7ab52d357f8f14364d03c7198333e24"
+    schema: "hybrid-rf-vlc-rl.vlc-diversity-frontier-declaration.v1"
+  vd1_audit:
+    path: "artifacts/evaluations/vlc_diversity_baseline_audit.json"
+    sha256: "dc4dd91077748cf4b0e14bd658b9e7745c98688d8c002acbf95fd6148cfd673a"
+    schema: "hybrid-rf-vlc-rl.vlc-diversity-baseline-audit.v1"
+  primary_pattern:
+    path: "artifacts/calibration/vlc/headlamp-r112-compliant-wide-v2/manifest.json"
+    sha256: "7cfc69bd72bcc0d7f29d1c1ef07c5710e6735a7e083c67487d5454debee54ae2"
+    schema: "hybrid-rf-vlc-rl.vlc.headlamp.v1"
+    pattern_id: "headlamp-r112-compliant-wide-v2"
+    evidence_status: "modelled-regulatory-construction-not-measured"
+
+action_contract:
+  version: "1.0.0"
+  canonical_actions: ["VLC", "RF-1", "RF-2", "RF-3", "RF-4", "DUP-1", "DUP-2", "DUP-3", "DUP-4"]
+  max_rf_attempts: 4
+  no_observation_fallback_action: "DUP-4"
+  receiver_only_vlc_activations: 1
+  receiver_only_normalized_vlc_cost: 1.0
+  receiver_branch_hardware_count_is_reported: true
+  receiver_only_preserves_nine_action_meaning: true
+  auxiliary_transmitter_requires_new_action_contract: true
+  auxiliary_transmitter_requires_separate_activation_cost: true
+
+timing:
+  construction: "one-coded-block-per-VLC-activation"
+  decoding_draws_per_branch: 1
+  repeated_blockage_draws: false
+  candidates:
+    - profile_id: "A0-direct-2p4ms-control"
+      airtime_s: 0.0024
+      code_rate: 0.25
+    - profile_id: "A1-direct-4p8ms-coded"
+      airtime_s: 0.0048
+      code_rate: 0.125
+    - profile_id: "A2-direct-7p2ms-coded"
+      airtime_s: 0.0072
+      code_rate: 0.08333333333333333
+    - profile_id: "A3-direct-9p6ms-coded"
+      airtime_s: 0.0096
+      code_rate: 0.0625
+  deadline_rule: "predecision lead plus VLC airtime must not exceed deadline"
+
+coordinate_frame:
+  origin: "receiver stored front-bumper position"
+  longitudinal_axis: "vehicle heading; positive forward"
+  lateral_axis: "positive left in the vehicle body frame"
+  vertical_axis: "positive upward"
+  yaw_offset_sign: "positive counter-clockwise from the rear-facing boresight"
+  optical_path_dimension: "three-dimensional endpoints; blockers remain extruded vehicle footprints"
+
+common_optical_source:
+  transmitter_id: "primary-headlamp"
+  longitudinal_offset_vehicle_lengths: 0.0
+  lateral_offset_m: 0.0
+  height_m: 0.7
+  pattern_id: "headlamp-r112-compliant-wide-v2"
+  radiant_power_multiplier: 1.0
+  common_waveform_across_receiver_branches: true
+  receiver_diversity_adds_transmitter_power: false
+
+receiver_hardware:
+  detector_model: "BPW34-compatible"
+  active_area_m2: 0.0000075
+  refractive_index: 1.5
+  optical_filter_gain: 1.0
+  gain_rule: "n_squared_divided_by_sine_squared_of_each_branch_fov_half_angle"
+  electrical_noise_rule: "branch-specific receiver-electronics noise conditional on shared waveform and scene"
+
+receiver_branches:
+  - branch_id: "rx-rear-wide"
+    placement_id: "rear-center"
+    longitudinal_offset_vehicle_lengths: -1.0
+    lateral_offset_m: 0.0
+    height_m: 0.55
+    yaw_offset_deg: 0.0
+    fov_half_angle_deg: 60.0
+    role: "current-single-branch-control"
+  - branch_id: "rx-rear-narrow-left"
+    placement_id: "rear-center"
+    longitudinal_offset_vehicle_lengths: -1.0
+    lateral_offset_m: 0.0
+    height_m: 0.55
+    yaw_offset_deg: 60.0
+    fov_half_angle_deg: 30.0
+    role: "angular-bank"
+  - branch_id: "rx-rear-narrow-center"
+    placement_id: "rear-center"
+    longitudinal_offset_vehicle_lengths: -1.0
+    lateral_offset_m: 0.0
+    height_m: 0.55
+    yaw_offset_deg: 0.0
+    fov_half_angle_deg: 30.0
+    role: "angular-bank"
+  - branch_id: "rx-rear-narrow-right"
+    placement_id: "rear-center"
+    longitudinal_offset_vehicle_lengths: -1.0
+    lateral_offset_m: 0.0
+    height_m: 0.55
+    yaw_offset_deg: -60.0
+    fov_half_angle_deg: 30.0
+    role: "angular-bank"
+  - branch_id: "rx-upper-rear-wide"
+    placement_id: "upper-rear-window-center"
+    longitudinal_offset_vehicle_lengths: -0.8
+    lateral_offset_m: 0.0
+    height_m: 1.2
+    yaw_offset_deg: 0.0
+    fov_half_angle_deg: 60.0
+    role: "spatial-second-placement-synthetic-sensitivity"
+
+combining:
+  rule: "selection-decoding"
+  packet_success: "at-least-one-declared-receiver-branch-decodes"
+  optical_power_summing: false
+  mrc_enabled: false
+  clear_branch_conditional_miss_rule: "product-of-branch-PER-only-for-branch-specific-electronics-noise"
+  shared_failures_are_not_redrawn: true
+
+randomness:
+  packet_identity_fields: ["root_seed", "trace_id", "pair_episode_id", "packet_index"]
+  existing_tape_schema: "hybrid-rf-vlc-rl.matched-packet-tape.v1"
+  primary_branch_uses_existing_vlc_draw: true
+  preserve_existing_rf_draws_bit_for_bit: true
+  extension_namespace: "hybrid-rf-vlc-rl.vlc-diversity-tape.v1"
+  extension_address_fields: ["packet_identity", "branch_id", "decoding"]
+  action_independent_draws: true
+
+blockage_profiles:
+  profiles:
+    - profile_id: "single-branch-current"
+      status: "physical-control"
+      rule: "current primary direct-path vehicle occlusion"
+      branch_ids: ["rx-rear-wide"]
+    - profile_id: "two-placement-shared"
+      status: "conservative-control"
+      rule: "both placements inherit the primary direct-path occlusion state"
+      branch_ids: ["rx-rear-wide", "rx-upper-rear-wide"]
+    - profile_id: "two-placement-scene-correlated"
+      status: "physical-synthetic-sensitivity"
+      rule: "each branch intersects the same observed blocker set using its own three-dimensional endpoint path"
+      branch_ids: ["rx-rear-wide", "rx-upper-rear-wide"]
+    - profile_id: "two-placement-independent-optimistic-bound"
+      status: "analysis-only-nonrealizable-bound"
+      rule: "multiply marginal blockage probabilities; never sample this profile or pass it to joint feasibility or PPO"
+      branch_ids: ["rx-rear-wide", "rx-upper-rear-wide"]
+  undeclared_independence_prohibited: true
+
+candidate_profiles:
+  - profile_id: "B0-single-wide-60deg-control"
+    stage: "B"
+    status: "authorized-for-VD3"
+    receiver_branch_ids: ["rx-rear-wide"]
+    blockage_profile_id: "single-branch-current"
+  - profile_id: "B1-predeclared-narrow-FOV-receiver-bank"
+    stage: "B"
+    status: "authorized-for-VD3"
+    receiver_branch_ids: ["rx-rear-narrow-left", "rx-rear-narrow-center", "rx-rear-narrow-right"]
+    blockage_profile_id: "single-branch-current"
+  - profile_id: "C0-single-rear-placement-control"
+    stage: "C"
+    status: "authorized-for-VD3"
+    receiver_branch_ids: ["rx-rear-wide"]
+    blockage_profile_id: "single-branch-current"
+  - profile_id: "C1-two-placement-shared-blockage"
+    stage: "C"
+    status: "authorized-for-VD3"
+    receiver_branch_ids: ["rx-rear-wide", "rx-upper-rear-wide"]
+    blockage_profile_id: "two-placement-shared"
+  - profile_id: "C2-two-placement-partially-correlated-blockage"
+    stage: "C"
+    status: "authorized-for-VD3"
+    receiver_branch_ids: ["rx-rear-wide", "rx-upper-rear-wide"]
+    blockage_profile_id: "two-placement-scene-correlated"
+  - profile_id: "C3-two-placement-independent-blockage-optimistic-bound"
+    stage: "C"
+    status: "analysis-only"
+    receiver_branch_ids: ["rx-rear-wide", "rx-upper-rear-wide"]
+    blockage_profile_id: "two-placement-independent-optimistic-bound"
+  - profile_id: "D0-single-headlamp-control"
+    stage: "D"
+    status: "authorized-control-only"
+    receiver_branch_ids: ["rx-rear-wide"]
+    blockage_profile_id: "single-branch-current"
+  - profile_id: "D1-declared-auxiliary-transmitter-pattern"
+    stage: "D"
+    status: "blocked-awaiting-pattern-and-versioned-action-cost-contract"
+    receiver_branch_ids: ["rx-rear-wide"]
+    blockage_profile_id: "single-branch-current"
+
+execution:
+  validation_only: true
+  actor_used: false
+  checkpoint_used: false
+  training_authorized: false
+  test_split_opened: false
+  stage_a_authorized_for_VD3: true
+  receiver_only_profiles_authorized_for_VD3: true
+  auxiliary_transmitter_authorized: false
+  independent_blockage_profile_authorized_as_bound_only: true
+  undeclared_profile_execution_prohibited: true
+
+decision:
+  claim_boundary: "This contract authorizes implementation and validation of declared receiver-only sensitivities, not physical feasibility, calibration, training, or a 1e-4 claim."
+  auxiliary_transmitter_blocker: "No calibrated auxiliary pattern or separately versioned activation cost exists."

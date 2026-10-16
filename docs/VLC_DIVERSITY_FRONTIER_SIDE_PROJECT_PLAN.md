@@ -5,9 +5,10 @@
 - Repository: `Reinforcement_Learning_V2X_RF_VLC`
 - Development branch: `vlc-diversity-frontier`
 - Branch point: `0b73220` (`Fix A/B structural trace precondition`)
-- Status: VD1 completed on 2026-10-16 after exact fixed-action and
-  propagation-tail reconciliation. No new VLC physical candidate has yet been
-  evaluated; VD2 is active.
+- Status: VD2 completed on 2026-10-16 after freezing and structurally
+  validating the branch-resolved physical, randomness, resource, and action
+  contract. No new VLC physical candidate has yet been evaluated; VD3 is
+  active.
 - Main-line relationship: this is a side project. GitHub `main` remains the
   corrected pair-local PPO path and is not advanced by side-project work until
   a reviewed merge decision is made.
@@ -184,20 +185,29 @@ mechanism had enough perfect-rescue mass to reach `1e-4`.
 
 ### VD2 — VLC diversity contract
 
-- [ ] Define branch identity, placement, orientation, FOV, concentrator gain,
+- [x] Define branch identity, placement, orientation, FOV, concentrator gain,
   timing, activation cost, and combining rule.
-- [ ] Separate shared geometry, branch-specific geometry, common optical power,
+- [x] Separate shared geometry, branch-specific geometry, common optical power,
   and branch-specific receiver noise.
-- [ ] Define deterministic, identity-addressed random streams without changing
+- [x] Define deterministic, identity-addressed random streams without changing
   existing RF draws.
-- [ ] Define blockage-correlation profiles and prohibit undeclared independence.
-- [ ] Decide whether receiver diversity remains one VLC activation. Treat any
+- [x] Define blockage-correlation profiles and prohibit undeclared independence.
+- [x] Decide whether receiver diversity remains one VLC activation. Treat any
   additional transmitter as a separately accounted resource.
-- [ ] Preserve the nine-action contract for receiver-only diversity if it can
+- [x] Preserve the nine-action contract for receiver-only diversity if it can
   be done without changing action meaning; otherwise version the action
   contract explicitly.
 
 Deliverable: `docs/VLC_DIVERSITY_CONTRACT_V1.md`.
+
+Completed evidence is recorded in `docs/VLC_DIVERSITY_CONTRACT_V1.md` and
+`configs/evaluation/vlc_diversity_contract_v1.yaml` (SHA-256
+`2043c9f60dd084a5ca01ceaaa7fb8909275eec516b3d54726aa3de0d59f3b967`).
+The validator verified three frozen evidence files, five receiver branches,
+eight candidate profiles, four blockage profiles, and nine unchanged actions
+while evaluating zero channel frames. Receiver-only diversity remains one VLC
+activation. D1 remains blocked until a pattern and versioned transmitter cost
+exist.
 
 ### VD3 — Physical implementation and invariant tests
 
@@ -317,7 +327,9 @@ V-VLC complementarity.
 
 ## Immediate next task
 
-Complete VD2 by freezing the branch-resolved VLC physical, randomness,
-resource, and action contract. No new VLC candidate may be evaluated until the
-VD2 validator proves that shared failures, timing, optical power, activation
-cost, and the nine-action meaning are explicit.
+Complete VD3 by implementing the authorized branch-resolved geometry,
+selection decoder, and deterministic diversity randomness, then prove
+single-branch equivalence, shared-failure limits, FOV/gain consistency,
+deadline and cost conservation, matched RF draws, and causal observations.
+Stage-D auxiliary transmission and C3 independent blockage remain
+non-executable.
