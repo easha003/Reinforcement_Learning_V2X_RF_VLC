@@ -5,10 +5,9 @@
 - Repository: `Reinforcement_Learning_V2X_RF_VLC`
 - Development branch: `vlc-diversity-frontier`
 - Branch point: `0b73220` (`Fix A/B structural trace precondition`)
-- Status: VD2 completed on 2026-10-16 after freezing and structurally
-  validating the branch-resolved physical, randomness, resource, and action
-  contract. No new VLC physical candidate has yet been evaluated; VD3 is
-  active.
+- Status: VD3 completed on 2026-10-16 after implementing and validating the
+  branch-resolved receiver-only physical path. No frontier candidate has yet
+  been evaluated on the frozen validation windows; VD4 is active.
 - Main-line relationship: this is a side project. GitHub `main` remains the
   corrected pair-local PPO path and is not advanced by side-project work until
   a reviewed merge decision is made.
@@ -211,17 +210,23 @@ exist.
 
 ### VD3 — Physical implementation and invariant tests
 
-- [ ] Implement branch-resolved geometry and optical channel evaluation.
-- [ ] Implement the declared combining rule.
-- [ ] Connect the selected VLC profile to rollout, packet outcomes,
+- [x] Implement branch-resolved geometry and optical channel evaluation.
+- [x] Implement the declared combining rule.
+- [x] Connect the selected VLC profile to rollout, packet outcomes,
   counterfactuals, and feasibility evaluation through one authoritative path.
-- [ ] Prove single-branch equivalence with the current implementation.
-- [ ] Test zero/fully correlated and declared partial-correlation limits.
-- [ ] Test FOV union, no double-counted gain, complete blockage, beam coverage,
+- [x] Prove single-branch equivalence with the current implementation.
+- [x] Test zero/fully correlated and declared partial-correlation limits.
+- [x] Test FOV union, no double-counted gain, complete blockage, beam coverage,
   coding duration, deadline accounting, and action-cost conservation.
-- [ ] Prove that actor observations contain no current channel truth.
+- [x] Prove that actor observations contain no current channel truth.
 
 Gate: unit, integration, deterministic replay, and matched-tape tests pass.
+
+Completed evidence is recorded in `docs/VLC_DIVERSITY_VD3_VALIDATION.md`.
+The receiver-only path is opt-in and fail-closed: C3 and D1 remain
+non-executable. The integrated test proves deterministic replay, identical
+matched RF/primary-VLC tapes, aggregate packet-outcome use, one VLC activation,
+and no truth crossing into a causal policy.
 
 ### VD4 — Staged propagation/availability screen
 
@@ -327,9 +332,9 @@ V-VLC complementarity.
 
 ## Immediate next task
 
-Complete VD3 by implementing the authorized branch-resolved geometry,
-selection decoder, and deterministic diversity randomness, then prove
-single-branch equivalence, shared-failure limits, FOV/gain consistency,
-deadline and cost conservation, matched RF draws, and causal observations.
-Stage-D auxiliary transmission and C3 independent blockage remain
-non-executable.
+Execute VD4 in the frozen order: Stage A coding duration, Stage B angular
+receiver diversity, and Stage C shared/scene-correlated spatial diversity.
+Compute C3 only as a labeled non-realizable bound. Evaluate D0 and report
+remaining beam-not-aimed mass, but do not execute D1 without a pattern and
+versioned cost contract. Apply the per-density propagation gate without
+expanding the grid after observing outcomes.

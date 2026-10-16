@@ -52,6 +52,7 @@ from hybrid_v2x_rl.channels.vlc.optical_gain import (
 from hybrid_v2x_rl.channels.vlc.receiver import OpticalReceiver
 from hybrid_v2x_rl.core.enums import FailureCause
 from hybrid_v2x_rl.core.errors import HybridV2XError
+from hybrid_v2x_rl.core.link_endpoints import DEFAULT_HEADLAMP_HEIGHT_M
 from hybrid_v2x_rl.core.pair_geometry import PairGeometry
 
 
@@ -110,6 +111,10 @@ class VLCChannelResult:
     #: cone fixes one, a wider beam the other, and a P_out that merged them
     #: would say which link to build without saying which end to build it at.
     beam_aimed: bool = True
+    #: Uniform used to sample this result when an equivalent aggregate VLC
+    #: branch is evaluated.  ``None`` retains compatibility with historical
+    #: artifacts, whose draw is supplied by the matched packet tape.
+    decoding_draw_used: float | None = None
 
     @property
     def snr_db(self) -> float:
@@ -142,6 +147,7 @@ class VVLCChannel:
     ambient: AmbientCondition = CLEAR_NIGHT
     blockage: BlockageModel = COMPLETE_BLOCKAGE
     correctable_fraction: float = DEFAULT_CORRECTABLE_FRACTION
+    transmitter_height_m: float = DEFAULT_HEADLAMP_HEIGHT_M
 
     def evaluate(self, request: VLCChannelRequest) -> VLCChannelResult:
         """Deliver or lose one packet, and say which mechanism decided it."""
@@ -165,7 +171,12 @@ class VVLCChannel:
         # hybrid gain at 1/P_out, now counts transmitter-side misalignment as
         # well as receiver-side. That is a larger P_out than the acceptance
         # cone alone gives, and it is the honest one.
-        aimed = beam_covers_pair(self.pattern, geometry)
+        aimed = beam_covers_pair(
+            self.pattern,
+            geometry,
+            tx_height_m=self.transmitter_height_m,
+            rx_height_m=self.receiver.height_m,
+        )
         in_view = geometry.within_field_of_view
 
         # Geometry first, and it short-circuits. A path outside the acceptance
@@ -196,6 +207,8 @@ class VVLCChannel:
             geometry=geometry,
             occluded=False,
             blockage=self.blockage,
+            tx_height_m=self.transmitter_height_m,
+            rx_height_m=self.receiver.height_m,
         )
         snr = electrical_snr(
             receiver=self.receiver,

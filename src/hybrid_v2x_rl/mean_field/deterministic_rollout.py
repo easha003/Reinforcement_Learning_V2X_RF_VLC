@@ -25,6 +25,7 @@ from typing import Final, Protocol, cast
 
 import numpy as np
 
+from hybrid_v2x_rl.agents.vlc_diversity_contract import VlcDiversityPhysicalContract
 from hybrid_v2x_rl.channels.rf.collision import SensitivityBand
 from hybrid_v2x_rl.channels.rf.diversity import RFReceiveDiversity
 from hybrid_v2x_rl.config.hashing import config_hash, scope_hash
@@ -498,6 +499,9 @@ def run_policy_rollout_with_state(
     collision_subchannels: int | None = None,
     receive_diversity: RFReceiveDiversity | None = None,
     oracle_controls_unusable_rows: bool = False,
+    vlc_diversity_contract: VlcDiversityPhysicalContract | None = None,
+    vlc_diversity_profile_id: str | None = None,
+    vlc_diversity_timing_profile_id: str = "A0-direct-2p4ms-control",
 ) -> PolicyRolloutResult:
     """Run any population policy through the one authoritative environment path.
 
@@ -559,6 +563,29 @@ def run_policy_rollout_with_state(
         raise DeterministicRolloutError(
             "only a declared non-deployable oracle may control unusable rows"
         )
+    if (vlc_diversity_contract is None) != (vlc_diversity_profile_id is None):
+        raise DeterministicRolloutError(
+            "VLC diversity contract and profile must be supplied together"
+        )
+    if vlc_diversity_contract is not None and not isinstance(
+        vlc_diversity_contract, VlcDiversityPhysicalContract
+    ):
+        raise DeterministicRolloutError("VLC diversity contract is invalid")
+    resolved_vlc_airtime_s = config.vlc.timing.airtime_s
+    if vlc_diversity_contract is not None:
+        timing = cast(Mapping[str, object], vlc_diversity_contract.payload["timing"])
+        candidates = cast(tuple[Mapping[str, object], ...] | list[Mapping[str, object]], timing["candidates"])
+        matched_timing = tuple(
+            row
+            for row in candidates
+            if row.get("profile_id") == vlc_diversity_timing_profile_id
+        )
+        if len(matched_timing) != 1:
+            raise DeterministicRolloutError("unknown VLC diversity timing profile")
+        airtime = matched_timing[0].get("airtime_s")
+        if not isinstance(airtime, int | float) or isinstance(airtime, bool):
+            raise DeterministicRolloutError("VLC diversity airtime is invalid")
+        resolved_vlc_airtime_s = float(airtime)
     if frame_observer is not None and not callable(
         getattr(frame_observer, "observe_frame", None)
     ):
@@ -603,6 +630,9 @@ def run_policy_rollout_with_state(
         band=resolved_sensitivity_band,
         collision_subchannels=resolved_collision_subchannels,
         receive_diversity=resolved_receive_diversity,
+        vlc_diversity_contract=vlc_diversity_contract,
+        vlc_diversity_profile_id=vlc_diversity_profile_id,
+        vlc_diversity_timing_profile_id=vlc_diversity_timing_profile_id,
     )
     reader = PopulationFrameReader(
         source,
@@ -644,6 +674,13 @@ def run_policy_rollout_with_state(
         "collision_subchannels": resolved_collision_subchannels,
         "receive_diversity": resolved_receive_diversity.as_dict(),
         "oracle_controls_unusable_rows": oracle_controls_unusable_rows,
+        "vlc_diversity_contract_sha256": (
+            vlc_diversity_contract.sha256
+            if vlc_diversity_contract is not None
+            else None
+        ),
+        "vlc_diversity_profile_id": vlc_diversity_profile_id,
+        "vlc_diversity_timing_profile_id": vlc_diversity_timing_profile_id,
     }
     _fingerprint_update(digest, policy_identity)
     _fingerprint_update(
@@ -716,6 +753,7 @@ def run_policy_rollout_with_state(
                 neighbours=cast(tuple[VehiclePose, ...], frame.vehicles),
                 index_of_frame=frame.spatial_index,
                 vlc_randomness=tapes[pair.pair_id].vlc,
+                packet_index=tapes[pair.pair_id].identity.packet_index,
             )
             for pair in frame.pairs
         }
@@ -791,7 +829,7 @@ def run_policy_rollout_with_state(
             spec = action_resources(outcome.action)
             completion_s = max(
                 len(outcome.rf_attempts) * config.rf.timing.airtime_s,
-                config.vlc.timing.airtime_s if spec.uses_vlc else 0.0,
+                resolved_vlc_airtime_s if spec.uses_vlc else 0.0,
             )
             if completion_s > config.service.deadline_s + 1e-12:
                 raise DeterministicRolloutError(

@@ -33,6 +33,9 @@ from hybrid_v2x_rl.core.geometry import OrientedRectangle
 from hybrid_v2x_rl.env.packet import PacketLifecycle, Timing
 
 if TYPE_CHECKING:
+    from hybrid_v2x_rl.agents.vlc_diversity_contract import (
+        VlcDiversityPhysicalContract,
+    )
     from hybrid_v2x_rl.env.rollout import Rollout
 
 _AMBIENT: dict[str, AmbientCondition] = {
@@ -196,6 +199,9 @@ def build_rollout(
     rf_usage_fraction: float = 1.0,
     collision_subchannels: int | None = None,
     receive_diversity: RFReceiveDiversity | None = None,
+    vlc_diversity_contract: VlcDiversityPhysicalContract | None = None,
+    vlc_diversity_profile_id: str | None = None,
+    vlc_diversity_timing_profile_id: str = "A0-direct-2p4ms-control",
 ) -> Rollout:
     """A rollout wired to this profile, including the receiver's acceptance cone.
 
@@ -203,19 +209,34 @@ def build_rollout(
     own construction helpers without a cycle.
     """
 
+    from hybrid_v2x_rl.channels.vlc.diversity import VlcDiversityEvaluator
     from hybrid_v2x_rl.env.rollout import Rollout
 
+    if (vlc_diversity_contract is None) != (vlc_diversity_profile_id is None):
+        raise ValueError(
+            "VLC diversity contract and profile must be supplied together"
+        )
+    lifecycle = build_lifecycle(
+        config,
+        band=band,
+        rf_usage_fraction=rf_usage_fraction,
+        collision_subchannels=collision_subchannels,
+        receive_diversity=receive_diversity,
+    )
+    evaluator = (
+        VlcDiversityEvaluator(lifecycle.vlc, vlc_diversity_contract)
+        if vlc_diversity_contract is not None
+        else None
+    )
+
     return Rollout(
-        lifecycle=build_lifecycle(
-            config,
-            band=band,
-            rf_usage_fraction=rf_usage_fraction,
-            collision_subchannels=collision_subchannels,
-            receive_diversity=receive_diversity,
-        ),
+        lifecycle=lifecycle,
         buildings=tuple(buildings),
         root_seed=root_seed,
         fov_half_angle_rad=np.deg2rad(config.vlc.receiver_fov_deg),
+        vlc_diversity_evaluator=evaluator,
+        vlc_diversity_profile_id=vlc_diversity_profile_id,
+        vlc_diversity_timing_profile_id=vlc_diversity_timing_profile_id,
     )
 
 

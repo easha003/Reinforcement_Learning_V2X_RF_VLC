@@ -511,8 +511,18 @@ def _validate_vlc_result(
                 context={"pair_id": pair_id},
             )
     else:
+        decoding_draw = (
+            tape.vlc.decoding_draw
+            if result.decoding_draw_used is None
+            else result.decoding_draw_used
+        )
+        if not _is_probability(decoding_draw):
+            raise PacketOutcomeError(
+                "VLC decoding draw must be finite and lie in [0, 1]",
+                context={"pair_id": pair_id},
+            )
         expected_success = not (
-            tape.vlc.decoding_draw < result.decoding_failure_probability
+            decoding_draw < result.decoding_failure_probability
         )
         expected_cause = (
             FailureCause.NONE if expected_success else FailureCause.VLC_CHANNEL

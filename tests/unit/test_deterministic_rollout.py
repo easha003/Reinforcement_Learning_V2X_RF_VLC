@@ -8,6 +8,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from hybrid_v2x_rl.agents.vlc_diversity_contract import (
+    load_vlc_diversity_physical_contract,
+)
 from hybrid_v2x_rl.artifacts.store import ArtifactStore
 from hybrid_v2x_rl.channels.rf.collision import SensitivityBand
 from hybrid_v2x_rl.channels.rf.diversity import RFReceiveDiversity
@@ -524,6 +527,92 @@ def test_receive_diversity_flows_through_the_authoritative_pair_local_path(
         assert mrc.decoding_failure_probability <= (
             baseline.decoding_failure_probability
         )
+
+
+def test_vlc_diversity_flows_through_truth_outcomes_without_actor_leakage(
+    config,
+    source,
+) -> None:
+    class TruthProbe:
+        name = "vlc-diversity-truth-probe"
+        requires_oracle_truth = True
+
+        def __init__(self) -> None:
+            self.truth = {}
+
+        def select_actions(self, decision, *, channel_truth):
+            assert channel_truth is not None
+            self.truth.update(channel_truth)
+            return tuple(
+                PolicyAction.VLC if row.usable else None
+                for row in decision.actor_frame.rows
+            )
+
+    contract = load_vlc_diversity_physical_contract(
+        Path("configs/evaluation/vlc_diversity_contract_v1.yaml"),
+        project_root=Path.cwd(),
+        verify_evidence=True,
+    )
+    probe = TruthProbe()
+    result = run_policy_rollout_with_state(
+        config,
+        source,
+        policy=probe,
+        environment_seed=81,
+        max_frames=1,
+        vlc_diversity_contract=contract,
+        vlc_diversity_profile_id="B1-predeclared-narrow-FOV-receiver-bank",
+    )
+    repeated = run_policy_rollout_with_state(
+        config,
+        source,
+        policy=TruthProbe(),
+        environment_seed=81,
+        max_frames=1,
+        vlc_diversity_contract=contract,
+        vlc_diversity_profile_id="B1-predeclared-narrow-FOV-receiver-bank",
+    )
+    control = run_policy_rollout_with_state(
+        config,
+        source,
+        policy=TruthProbe(),
+        environment_seed=81,
+        max_frames=1,
+    )
+
+    assert result.report.transitions > 0
+    assert result.report == repeated.report
+    assert result.report.matched_tape_fingerprint == control.report.matched_tape_fingerprint
+    assert result.report.vlc_activations == result.report.transitions
+    assert probe.truth
+    assert all(
+        evaluation.vlc_diversity_result is not None
+        and evaluation.vlc_diversity_result.branch_count == 3
+        and evaluation.vlc_result
+        is evaluation.vlc_diversity_result.aggregate
+        for evaluation in probe.truth.values()
+    )
+
+    class CausalProbe:
+        name = "vlc-diversity-causal-probe"
+        requires_oracle_truth = False
+
+        def select_actions(self, decision, *, channel_truth):
+            assert channel_truth is None
+            return tuple(
+                PolicyAction.VLC if row.usable else None
+                for row in decision.actor_frame.rows
+            )
+
+    run_policy_rollout_with_state(
+        config,
+        source,
+        policy=CausalProbe(),
+        environment_seed=81,
+        max_frames=1,
+        vlc_diversity_contract=contract,
+        vlc_diversity_profile_id="B1-predeclared-narrow-FOV-receiver-bank",
+    )
 
 
 def test_exploratory_physics_is_used_without_evaluation_only_overrides(

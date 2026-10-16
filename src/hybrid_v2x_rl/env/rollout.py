@@ -35,6 +35,11 @@ from hybrid_v2x_rl.channels.rf.model import (
 )
 from hybrid_v2x_rl.channels.rf.pathloss_37885 import blockage_mean_db, blockage_sigma_db
 from hybrid_v2x_rl.channels.rf.shadowing import ShadowingProcess
+from hybrid_v2x_rl.channels.vlc.diversity import (
+    VlcDiversityChannelResult,
+    VlcDiversityEvaluator,
+    VlcDiversityRandomnessFactory,
+)
 from hybrid_v2x_rl.channels.vlc.model import (
     VLCChannelRequest,
     VLCChannelResult,
@@ -59,6 +64,7 @@ from hybrid_v2x_rl.env.packet import Action, PacketLifecycle, PacketOutcome, Pac
 from hybrid_v2x_rl.geometry.rf_visibility import classify_path
 from hybrid_v2x_rl.geometry.spatial_index import SpatialIndex
 from hybrid_v2x_rl.geometry.vehicle_occlusion import is_obstructed
+from hybrid_v2x_rl.mean_field.random_tape import PacketRandomnessIdentity
 
 #: Neighbours within this range contend for the same sidelink resources.
 CONTENTION_RADIUS_M = 200.0
@@ -125,6 +131,7 @@ class PairChannelEvaluation:
     context: PacketContext
     rf_propagation: RFPropagationResult
     vlc_result: VLCChannelResult
+    vlc_diversity_result: VlcDiversityChannelResult | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +164,9 @@ class Rollout:
     root_seed: int = 0
     fov_half_angle_rad: float = DEFAULT_FOV_HALF_ANGLE_RAD
     sensed_fraction: float = DEFAULT_SENSED_FRACTION
+    vlc_diversity_evaluator: VlcDiversityEvaluator | None = None
+    vlc_diversity_profile_id: str | None = None
+    vlc_diversity_timing_profile_id: str = "A0-direct-2p4ms-control"
     shadowing: ShadowingProcess = field(init=False)
     fading: FadingProcess = field(init=False)
     _last_time_s: dict[str, float] = field(default_factory=dict, repr=False)
@@ -167,6 +177,12 @@ class Rollout:
             make_generator(self.root_seed, "rollout.root-validation")
         except (TypeError, ValueError) as error:
             raise RolloutSeedError("root_seed is not a valid unsigned seed") from error
+        if (self.vlc_diversity_evaluator is None) != (
+            self.vlc_diversity_profile_id is None
+        ):
+            raise RolloutSeedError(
+                "VLC diversity evaluator and profile must be supplied together"
+            )
         self.shadowing = ShadowingProcess(
             rng=None,
             generator_factory=lambda key: self._channel_generator("shadowing", key),
@@ -355,6 +371,7 @@ class Rollout:
         neighbours: Sequence[VehiclePose],
         index_of_frame: SpatialIndex,
         vlc_randomness: VLCPacketRandomness,
+        packet_index: int = 0,
     ) -> PairChannelEvaluation:
         """Advance one pair once and expose action-independent channel truth.
 
@@ -375,18 +392,48 @@ class Rollout:
             neighbours=neighbours,
             index_of_frame=index_of_frame,
         )
+        diversity_result = None
+        vlc_result = self.lifecycle.vlc.evaluate(
+            VLCChannelRequest(
+                geometry=state.geometry,
+                occluded=state.occluded,
+                randomness=vlc_randomness,
+            )
+        )
+        if self.vlc_diversity_evaluator is not None:
+            assert self.vlc_diversity_profile_id is not None
+            profile = self.vlc_diversity_evaluator.profile(
+                self.vlc_diversity_profile_id
+            )
+            identity = PacketRandomnessIdentity(
+                trace_id=trace_id,
+                pair_episode_id=pair_id,
+                packet_index=packet_index,
+            )
+            diversity_randomness = VlcDiversityRandomnessFactory(
+                self.root_seed
+            ).build(
+                identity,
+                profile.branch_ids,
+                primary_draw=vlc_randomness,
+            )
+            diversity_result = self.vlc_diversity_evaluator.evaluate(
+                profile_id=self.vlc_diversity_profile_id,
+                timing_profile_id=self.vlc_diversity_timing_profile_id,
+                transmitter=transmitter,
+                receiver=receiver,
+                candidates=neighbours,
+                randomness=diversity_randomness,
+                aggregate_randomness=vlc_randomness,
+            )
+            vlc_result = diversity_result.aggregate
         return PairChannelEvaluation(
             context=state.context,
             rf_propagation=self.lifecycle.rf.evaluate_propagation(
                 state.rf_propagation_request
             ),
-            vlc_result=self.lifecycle.vlc.evaluate(
-                VLCChannelRequest(
-                    geometry=state.geometry,
-                    occluded=state.occluded,
-                    randomness=vlc_randomness,
-                )
-            ),
+            vlc_result=vlc_result,
+            vlc_diversity_result=diversity_result,
         )
 
     def _advance_pair_state(
