@@ -5,8 +5,8 @@
 - Repository: `Reinforcement_Learning_V2X_RF_VLC`
 - Development branch: `vlc-diversity-frontier`
 - Branch point: `0b73220` (`Fix A/B structural trace precondition`)
-- Status at branch creation: planning only; no VLC physics or experiment result
-  has been changed.
+- Status: VD0 completed on 2026-10-15 after synchronizing current `main`
+  commit `e9ebae0`; no VLC physics or experiment result has been changed.
 - Main-line relationship: this is a side project. GitHub `main` remains the
   corrected pair-local PPO path and is not advanced by side-project work until
   a reviewed merge decision is made.
@@ -146,14 +146,17 @@ failure mechanisms are genuinely independent and which remain shared.
 - [x] Create the `vlc-diversity-frontier` branch from corrected pair-local
   commit `0b73220`.
 - [x] Add this side-project plan and the PI progress summary.
-- [ ] Freeze a machine-readable declaration containing source paths, SHA-256
+- [x] Freeze a machine-readable declaration containing source paths, SHA-256
   values, profile IDs, candidate order, validation windows, seed, gates, and
   output paths.
-- [ ] Add a dry-run command that validates the declaration without evaluating
+- [x] Add a dry-run command that validates the declaration without evaluating
   a channel frame.
 
 Deliverable: `configs/evaluation/vlc_diversity_frontier.yaml` and a structural
-validation report.
+validation report. Completed evidence is recorded in
+`docs/VLC_DIVERSITY_VD0_STRUCTURAL_VALIDATION.md`; the dry run verified five
+source artifacts, ten configuration layers, and nine validation windows while
+evaluating zero channel frames.
 
 ### VD1 — VLC failure and complementarity audit
 
