@@ -7,8 +7,10 @@ from pydantic import ValidationError
 
 from hybrid_v2x_rl.config import (
     deep_merge,
+    exploratory_ppo_config_layers,
     headline_config_layers,
     load_config,
+    load_exploratory_ppo_config,
     load_headline_config,
     load_yaml_file,
 )
@@ -71,6 +73,53 @@ def test_headline_loader_returns_frozen_resolved_configuration() -> None:
     assert config.vlc.pattern_artifact.is_absolute()
     with pytest.raises(ValidationError, match="Instance is frozen"):
         config.service.payload_bytes = 301  # type: ignore[misc]
+
+
+def test_exploratory_ppo_loader_freezes_the_selected_nominal_profile() -> None:
+    config = load_exploratory_ppo_config(PROJECT_ROOT)
+
+    assert config.service.payload_bytes == 300
+    assert config.service.deadline_s == pytest.approx(0.010)
+    assert config.service.miss_budget == pytest.approx(1e-4)
+    assert config.rf.modulation == "qpsk"
+    assert config.rf.timing.airtime_s == pytest.approx(0.002)
+    assert config.rf.full_carrier_resources == 4
+    assert config.rf.sensing_band == "nominal"
+    assert config.rf.receive_diversity.antenna_count == 2
+    assert config.rf.receive_diversity.combining_rule == "maximum-ratio-combining"
+    assert config.rf.receive_diversity.branch_correlation == pytest.approx(0.0)
+    assert config.rf.receive_diversity.implementation_loss_db == pytest.approx(0.0)
+    assert config.vlc.receiver_fov_deg == pytest.approx(60.0)
+    assert config.environment.no_observation_fallback_action == "DUP-4"
+    assert config.training.constraint_claim == "exploratory_policy_behavior"
+    assert tuple(stage.miss_budget for stage in config.training.curriculum) == (
+        0.05,
+        0.03,
+        0.02,
+    )
+    assert all(
+        multiplier.initial_value == pytest.approx(10.0)
+        for multiplier in config.training.density_multipliers
+    )
+
+
+def test_relaxed_curriculum_requires_an_explicit_exploratory_claim(
+    tmp_path: Path,
+) -> None:
+    override = tmp_path / "false-claim.yaml"
+    override.write_text(
+        "training:\n  constraint_claim: scientific_target\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ConfigurationError,
+        match="scientific-target training requires",
+    ):
+        load_config(
+            (*exploratory_ppo_config_layers(PROJECT_ROOT), override),
+            project_root=PROJECT_ROOT,
+        )
 
 
 def test_explicit_project_root_controls_all_relative_paths(tmp_path: Path) -> None:

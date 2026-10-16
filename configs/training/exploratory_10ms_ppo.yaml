@@ -1,0 +1,33 @@
+# PPO settings for the selected exploratory 10-ms physical profile.
+#
+# The service and final evaluation retain the exact 1e-4 scientific target.
+# This curriculum is deliberately labeled exploratory: 2e-2 is the smallest
+# simple round budget above the nominal realizable joint-oracle floor of
+# 1.303173e-2.  It supplies an attainable learning signal and is not evidence
+# that the service target was met.
+project:
+  experiment: "exploratory-ppo-300B-10ms-1e-4"
+  description: "Exploratory primal-dual PPO under the frozen nominal 10-ms RF/VLC profile"
+
+training:
+  constraint_claim: "exploratory_policy_behavior"
+  curriculum:
+    - fraction: 0.10
+      miss_budget: 0.05
+    - fraction: 0.20
+      miss_budget: 0.03
+    - fraction: 0.70
+      miss_budget: 0.02
+  density_multipliers:
+    - density_veh_per_lane_km: 10.0
+      initial_value: 10.0
+      learning_rate: 0.05
+      maximum: 1000000.0
+    - density_veh_per_lane_km: 20.0
+      initial_value: 10.0
+      learning_rate: 0.05
+      maximum: 1000000.0
+    - density_veh_per_lane_km: 30.0
+      initial_value: 10.0
+      learning_rate: 0.05
+      maximum: 1000000.0

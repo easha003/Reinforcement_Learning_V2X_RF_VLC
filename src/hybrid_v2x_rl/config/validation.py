@@ -296,13 +296,23 @@ def validate_project_config(config: ProjectConfig) -> ProjectConfig:
         )
 
     final_budget = config.training.curriculum[-1].miss_budget
-    if not math.isclose(
+    budget_matches_target = math.isclose(
         final_budget,
         config.service.miss_budget,
         rel_tol=0.0,
         abs_tol=1e-15,
-    ):
-        raise ConfigurationError("final curriculum miss budget must equal service.miss_budget")
+    )
+    if config.training.constraint_claim == "scientific_target":
+        if not budget_matches_target:
+            raise ConfigurationError(
+                "scientific-target training requires the final curriculum miss "
+                "budget to equal service.miss_budget"
+            )
+    elif final_budget < config.service.miss_budget:
+        raise ConfigurationError(
+            "an exploratory curriculum cannot claim a stricter budget than the "
+            "scientific service target"
+        )
 
     if config.rf.enabled:
         _validate_phy_timing(

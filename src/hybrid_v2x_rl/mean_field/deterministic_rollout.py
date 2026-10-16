@@ -36,7 +36,11 @@ from hybrid_v2x_rl.core.policy_actions import (
     action_resources,
 )
 from hybrid_v2x_rl.core.randomness import make_generator
-from hybrid_v2x_rl.env.assembly import build_rollout
+from hybrid_v2x_rl.env.assembly import (
+    build_rollout,
+    configured_receive_diversity,
+    configured_sensitivity_band,
+)
 from hybrid_v2x_rl.env.episodes import VehiclePose
 from hybrid_v2x_rl.mean_field.action_ledger import FrameActionLedger
 from hybrid_v2x_rl.mean_field.action_masks import MaskedActionSpace
@@ -490,7 +494,7 @@ def run_policy_rollout_with_state(
     normalization_state: ObservationNormalizationState | Mapping[str, object] | None = None,
     freeze_normalization_at_end: bool = False,
     frame_observer: PopulationRolloutObserver | None = None,
-    sensitivity_band: SensitivityBand = SensitivityBand.NOMINAL,
+    sensitivity_band: SensitivityBand | None = None,
     collision_subchannels: int | None = None,
     receive_diversity: RFReceiveDiversity | None = None,
     oracle_controls_unusable_rows: bool = False,
@@ -527,9 +531,11 @@ def run_policy_rollout_with_state(
         raise DeterministicRolloutError("max_frames must be positive or None")
     if type(freeze_normalization_at_end) is not bool:
         raise DeterministicRolloutError("freeze_normalization_at_end must be boolean")
-    if not isinstance(sensitivity_band, SensitivityBand):
+    if sensitivity_band is not None and not isinstance(
+        sensitivity_band, SensitivityBand
+    ):
         raise DeterministicRolloutError(
-            "sensitivity_band must be a declared SensitivityBand"
+            "sensitivity_band must be a declared SensitivityBand or None"
         )
     if collision_subchannels is not None and (
         not isinstance(collision_subchannels, int)
@@ -560,6 +566,21 @@ def run_policy_rollout_with_state(
             "frame_observer must provide an observe_frame method"
         )
     canonical_policy = policy.name
+    resolved_sensitivity_band = (
+        configured_sensitivity_band(config)
+        if sensitivity_band is None
+        else sensitivity_band
+    )
+    resolved_collision_subchannels = (
+        config.rf.full_carrier_resources
+        if collision_subchannels is None
+        else collision_subchannels
+    )
+    resolved_receive_diversity = (
+        configured_receive_diversity(config)
+        if receive_diversity is None
+        else receive_diversity
+    )
 
     seed_state = EnvironmentSeedState.from_config(
         config,
@@ -572,16 +593,16 @@ def run_policy_rollout_with_state(
     )
     local_rf_model = LocalRFPhysicsModel.from_config(
         config,
-        sensitivity_band=sensitivity_band,
-        collision_subchannels=collision_subchannels,
+        sensitivity_band=resolved_sensitivity_band,
+        collision_subchannels=resolved_collision_subchannels,
     )
     physical = build_rollout(
         config,
         buildings=local_rf_model.buildings,
         root_seed=seed_state.active_root_seed,
-        band=sensitivity_band,
-        collision_subchannels=collision_subchannels,
-        receive_diversity=receive_diversity,
+        band=resolved_sensitivity_band,
+        collision_subchannels=resolved_collision_subchannels,
+        receive_diversity=resolved_receive_diversity,
     )
     reader = PopulationFrameReader(
         source,
@@ -619,12 +640,11 @@ def run_policy_rollout_with_state(
         "policy_seed": policy_seed,
         "start_frame_index": start_frame_index,
         "max_frames": max_frames,
-        "sensitivity_band": sensitivity_band.value,
-        "collision_subchannels": collision_subchannels,
+        "sensitivity_band": resolved_sensitivity_band.value,
+        "collision_subchannels": resolved_collision_subchannels,
+        "receive_diversity": resolved_receive_diversity.as_dict(),
         "oracle_controls_unusable_rows": oracle_controls_unusable_rows,
     }
-    if receive_diversity is not None:
-        policy_identity["receive_diversity"] = receive_diversity.as_dict()
     _fingerprint_update(digest, policy_identity)
     _fingerprint_update(
         tape_digest,

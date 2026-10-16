@@ -1,0 +1,18 @@
+# Selected RF profile for the user-authorized exploratory 10-ms PPO run.
+#
+# This is an optimistic sensitivity profile, not a hardware-primary receiver
+# claim.  One resource is one complete 10 MHz, 24-RB carrier allocation.
+rf:
+  modulation: "qpsk"
+  full_carrier_resources: 4
+  sensing_band: "nominal"
+  receive_diversity:
+    antenna_count: 2
+    combining_rule: "maximum-ratio-combining"
+    branch_correlation: 0.0
+    implementation_loss_db: 0.0
+  timing:
+    gross_bit_rate_bps: 9000000.0
+    airtime_s: 0.002
+    framing_overhead_bytes: 48
+    code_rate: 0.333333

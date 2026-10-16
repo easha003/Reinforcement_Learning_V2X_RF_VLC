@@ -212,6 +212,25 @@ def headline_config_layers(project_root: PathLike) -> tuple[Path, ...]:
     )
 
 
+def exploratory_ppo_config_layers(project_root: PathLike) -> tuple[Path, ...]:
+    """Return the frozen layer list for the exploratory 10-ms PPO campaign."""
+
+    root = Path(project_root).expanduser().resolve(strict=False)
+    config_root = root / "configs"
+    return (
+        config_root / "project" / "default.yaml",
+        config_root / "mobility" / "synthetic_manhattan.yaml",
+        config_root / "service" / "ev2x_300B_10ms_1e-4.yaml",
+        config_root / "channel" / "rf_nr_v2x.yaml",
+        config_root / "channel" / "rf_qpsk_2ms_ideal_mrc_4x_nominal.yaml",
+        config_root / "channel" / "vlc_vehicle.yaml",
+        config_root / "observation" / "causal_200ms_forecast.yaml",
+        config_root / "training" / "primal_dual_ppo.yaml",
+        config_root / "training" / "exploratory_10ms_ppo.yaml",
+        config_root / "evaluation" / "primary.yaml",
+    )
+
+
 def load_headline_config(
     project_root: PathLike | None = None,
 ) -> ProjectConfig:
@@ -220,5 +239,17 @@ def load_headline_config(
     root = Path(project_root) if project_root is not None else Path(__file__).resolve().parents[3]
     return load_config(
         headline_config_layers(root),
+        project_root=root,
+    )
+
+
+def load_exploratory_ppo_config(
+    project_root: PathLike | None = None,
+) -> ProjectConfig:
+    """Load the frozen exploratory 10-ms PPO configuration."""
+
+    root = Path(project_root) if project_root is not None else Path(__file__).resolve().parents[3]
+    return load_config(
+        exploratory_ppo_config_layers(root),
         project_root=root,
     )

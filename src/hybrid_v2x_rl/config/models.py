@@ -228,6 +228,36 @@ class PhyTimingConfig(ConfigModel):
         return self.gross_bit_rate_bps * self.airtime_s
 
 
+class RFReceiveDiversityConfig(ConfigModel):
+    """Configured receiver branches used by every RF rollout path.
+
+    Keeping this in the resolved configuration prevents training from silently
+    falling back to SISO while a feasibility diagnostic injects MRC through a
+    function argument.
+    """
+
+    antenna_count: Literal[1, 2] = 1
+    combining_rule: Literal["none", "maximum-ratio-combining"] = "none"
+    branch_correlation: Probability = 0.0
+    implementation_loss_db: NonNegativeFloat = 0.0
+
+    @model_validator(mode="after")
+    def receiver_shape_matches_rule(self) -> RFReceiveDiversityConfig:
+        if self.combining_rule == "none":
+            if (
+                self.antenna_count != 1
+                or self.branch_correlation != 0.0
+                or self.implementation_loss_db != 0.0
+            ):
+                raise ValueError(
+                    "SISO receive diversity requires one antenna, zero branch "
+                    "correlation, and zero implementation loss"
+                )
+        elif self.antenna_count != 2:
+            raise ValueError("MRC receive diversity requires two antennas")
+        return self
+
+
 class RFConfig(ConfigModel):
     """NR sidelink channel and calibrated-surrogate configuration."""
 
@@ -247,6 +277,13 @@ class RFConfig(ConfigModel):
     spatially_correlated_shadowing: bool = True
     temporally_correlated_fading: bool = True
     calibration_artifact: Path
+    # One unit is one complete configured-bandwidth carrier allocation.  The
+    # legacy analytical collision schema calls this quantity ``subchannels``.
+    full_carrier_resources: PositiveInt = 1
+    sensing_band: Literal["optimistic", "nominal", "pessimistic"] = "nominal"
+    receive_diversity: RFReceiveDiversityConfig = Field(
+        default_factory=RFReceiveDiversityConfig
+    )
     timing: PhyTimingConfig
 
     @property
@@ -470,6 +507,9 @@ class TrainingConfig(ConfigModel):
     clip_ratio: Annotated[float, Field(gt=0.0, lt=1.0)]
     entropy_coefficient: NonNegativeFloat
     cost_signal: Literal["conditional_miss_probability"]
+    constraint_claim: Literal[
+        "scientific_target", "exploratory_policy_behavior"
+    ] = "scientific_target"
     curriculum: tuple[CurriculumStageConfig, ...] = Field(min_length=1)
     density_multipliers: tuple[DensityMultiplierConfig, ...] = Field(min_length=1)
     checkpoint_selection: Literal["reliability_then_cost"]
