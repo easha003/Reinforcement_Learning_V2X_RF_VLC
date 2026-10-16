@@ -59,8 +59,11 @@ PYTHONPATH=src .venv/bin/pytest -q \
 ```
 
 Static checks use Ruff and strict mypy on the new module and its modified
-interfaces. The broader repository regression result is recorded with the VD3
-closure commit.
+interfaces. At final closure, the broader regression produced 1,650 passes and
+30 skips. Four historical structural tests could not run because the isolated
+worktree lacks their ignored trace/evidence stores at the default relative
+paths; none implicated the VD3 implementation. All targeted VD2--VD4 tests
+pass.
 
 ## Claim boundary
 

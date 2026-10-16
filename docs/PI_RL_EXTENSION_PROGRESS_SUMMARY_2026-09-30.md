@@ -229,6 +229,33 @@ Two tracks are now separated:
 The side-project plan is recorded in
 `docs/VLC_DIVERSITY_FRONTIER_SIDE_PROJECT_PLAN.md`.
 
+## VLC diversity side-project closure (2026-10-16)
+
+The side project has now completed its bounded receiver-only frontier. It
+implemented longer optical coding, a three-branch angular receiver bank, and a
+two-placement receiver with shared and scene-correlated blockage. All physical
+candidates were evaluated on the nine frozen validation windows through the
+same pair-local rollout path.
+
+No realizable candidate passes the necessary propagation gate. Every physical
+candidate retains the limiting density-20 result of `1.182919e-4`, 18.29% above
+the `1e-4` budget. The angular bank improves density-20 standalone VLC miss
+from `0.2785` to `0.1999`, and the spatial branch slightly lowers geometric
+outage, but neither helps the rows that carry RF-4 risk: the RF-risk-weighted
+VLC miss remains `1.0`.
+
+An independent-branch marginal calculation would reach `3.022e-5` at density
+20, but it is an explicitly non-realizable bound. It demonstrates that a
+genuinely decorrelated optical path could be valuable; it does not justify
+assuming independent blockage for two receivers on the same vehicle.
+
+Accordingly, the planned stop rule was applied. Pair-local VD5 and PPO VD6 were
+not run, since contention and half-duplex cannot improve a failed
+propagation-only lower bound. The defensible next physical direction is a
+separately costed transmitter/path-diversity design with calibrated beam and
+blockage evidence, not another receiver-only parameter adjustment. The full
+result is in `docs/VLC_DIVERSITY_FRONTIER_RESULTS.md`.
+
 ## Suggested short verbal update
 
 > We completed the constrained-PPO infrastructure and two full seed-1001
@@ -241,5 +268,7 @@ The side-project plan is recorded in
 > adding it to RF-4 lowers miss risk by 41%, 73%, and 82% from low to high
 > density. The remaining failure is concentrated in rare RF-NLOS states where
 > the single direct VLC path is also blocked or misaligned. We are therefore
-> keeping exploratory PPO on the main path and moving a physically bounded VLC
-> spatial/angular-diversity frontier to a separate branch.
+> keeping exploratory PPO on the main path. The separate VLC receiver-diversity
+> frontier is now complete: it improves average optical availability but does
+> not repair the RF-hard tail, so the next credible `1e-4` experiment would
+> require a calibrated, separately costed transmitter/path-diversity design.

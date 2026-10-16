@@ -5,9 +5,10 @@
 - Repository: `Reinforcement_Learning_V2X_RF_VLC`
 - Development branch: `vlc-diversity-frontier`
 - Branch point: `0b73220` (`Fix A/B structural trace precondition`)
-- Status: VD3 completed on 2026-10-16 after implementing and validating the
-  branch-resolved receiver-only physical path. No frontier candidate has yet
-  been evaluated on the frozen validation windows; VD4 is active.
+- Status: VD7 closed on 2026-10-16. VD4 found no realizable per-density
+  propagation-gate survivor. The predeclared stop rule therefore prevented
+  VD5 joint evaluation and VD6 PPO; the branch is retained as a negative and
+  mechanism result rather than merged as a feasible profile.
 - Main-line relationship: this is a side project. GitHub `main` remains the
   corrected pair-local PPO path and is not advanced by side-project work until
   a reviewed merge decision is made.
@@ -230,62 +231,93 @@ and no truth crossing into a causal policy.
 
 ### VD4 — Staged propagation/availability screen
 
-- [ ] Execute Stage A controls and coding-duration candidates.
-- [ ] Execute Stage B angular-diversity candidates.
-- [ ] Execute Stage C spatial/blockage-diversity candidates.
-- [ ] Execute Stage D only if transmitter misalignment remains material.
-- [ ] Record geometric availability, clear-path PER, RF-risk-weighted optical
+- [x] Execute Stage A controls and coding-duration candidates.
+- [x] Execute Stage B angular-diversity candidates.
+- [x] Execute Stage C spatial/blockage-diversity candidates.
+- [x] Execute Stage D only if transmitter misalignment remains material.
+- [x] Record geometric availability, clear-path PER, RF-risk-weighted optical
   miss, hybrid propagation lower bound, and exact budget multiple by density.
-- [ ] Select the smallest candidate that reaches the frozen propagation gate at
+- [x] Select the smallest candidate that reaches the frozen propagation gate at
   every density; retain negative results without expanding the grid.
 
 Gate: a candidate proceeds only if its hybrid propagation-only mean is no
 greater than `1e-4` at every density. An explicit exploratory override may
 continue a near candidate, but it cannot relabel it feasible.
 
+Completed artifact:
+`artifacts/evaluations/vlc_diversity_propagation_frontier.json`, SHA-256
+`98d02f1f05f0841f88613140d250c1a38976522314433ec3a4e141d4f07b8492`.
+All seven unique physical cells completed. No realizable candidate passed: the
+limiting density-20 propagation mean remained `1.182919e-4`. D0 was reused as
+the exact control; D1 was correctly blocked because no calibrated auxiliary
+pattern or versioned transmitter cost exists. Stage E selected no candidate.
+
 ### VD5 — Pair-local joint feasibility frontier
 
-- [ ] Evaluate only Stage-VD4 survivors with the current pair-local RF model.
-- [ ] Preserve nominal sensing as the headline and declared sensing
+- [x] Apply the VD5 entry gate and close the phase when the Stage-VD4 survivor
+  set is empty.
+
+The following planned work became inapplicable after that gate:
+
+- Evaluate only Stage-VD4 survivors with the current pair-local RF model.
+- Preserve nominal sensing as the headline and declared sensing
   sensitivities as stress cases.
-- [ ] Report realizable candidates, certified lower bounds, optimality gaps,
+- Report realizable candidates, certified lower bounds, optimality gaps,
   local utilization, collision, endpoint half-duplex, and optical offload.
-- [ ] Quantify whether improved VLC reduces RF load as well as direct packet
+- Quantify whether improved VLC reduces RF load as well as direct packet
   risk.
-- [ ] Apply the per-density exact-target gate without averaging away a failed
+- Apply the per-density exact-target gate without averaging away a failed
   density.
 
 Gate: exact feasibility requires a realizable candidate at or below `1e-4` for
 all three densities. A lower bound below target is not itself a pass.
 
+Closure: not executed. VD4 produced no realizable survivor, so entering a joint
+screen would violate the preceding necessary-condition gate. The existing
+frozen joint baseline remains contextual evidence, not a VD5 result for a new
+profile.
+
 ### VD6 — Bounded PPO smoke campaign
 
-- [ ] Begin only after VD5 selects a profile or the user records a separate
+- [x] Apply the VD6 entry gate and close the phase without training when VD5
+  selects no profile and no exploratory override exists.
+
+The following planned work became inapplicable after that gate:
+
+- Begin only after VD5 selects a profile or the user records a separate
   exploratory override.
-- [ ] Freeze the final config and start a fresh PPO state; no pre-migration or
+- Freeze the final config and start a fresh PPO state; no pre-migration or
   different-physics checkpoint may be resumed.
-- [ ] Verify stable optimization, checkpoint/resume, action availability,
+- Verify stable optimization, checkpoint/resume, action availability,
   finite duals, and causal observations.
-- [ ] Report actions conditioned on local RF load, VLC availability, RF state,
+- Report actions conditioned on local RF load, VLC availability, RF state,
   endpoint half-duplex exposure, density, and state regime.
-- [ ] Compare PPO with the selected pair-local joint oracle and measure action
+- Compare PPO with the selected pair-local joint oracle and measure action
   regret, feasible action mass, resource cost, and optical offload.
-- [ ] Fail the behavioral gate if one action dominates unrelated regimes or if
+- Fail the behavioral gate if one action dominates unrelated regimes or if
   `DUP-4` becomes a universal response.
 
 Gate: the smoke run establishes learnability and behavior only. It does not
 upgrade the physical feasibility verdict.
 
+Closure: not executed and not authorized. No profile passed VD5, and no
+separate exploratory override was recorded for this side project.
+
 ### VD7 — Final evidence and PI/paper package
 
-- [ ] Freeze the selected or rejected design decision.
-- [ ] Produce per-density tables, confidence/statistical limitations,
+- [x] Freeze the selected or rejected design decision.
+- [x] Produce per-density tables, confidence/statistical limitations,
   mechanism decomposition, resource costs, and sensitivity results.
-- [ ] State separately whether optical propagation, complete joint feasibility,
+- [x] State separately whether optical propagation, complete joint feasibility,
   and PPO behavior pass their respective gates.
-- [ ] Update the PI summary with the final side-project result.
-- [ ] Decide whether to merge into `main`, retain the branch as a negative
+- [x] Update the PI summary with the final side-project result.
+- [x] Decide whether to merge into `main`, retain the branch as a negative
   result, or continue as a separate paper extension.
+
+Decision: retain `vlc-diversity-frontier` as a negative/mechanism result. Do
+not merge a new physical profile into `main`; no profile was selected. The
+complete evidence and next-change analysis are in
+`docs/VLC_DIVERSITY_FRONTIER_RESULTS.md`.
 
 ## Required result metrics
 
@@ -332,9 +364,8 @@ V-VLC complementarity.
 
 ## Immediate next task
 
-Execute VD4 in the frozen order: Stage A coding duration, Stage B angular
-receiver diversity, and Stage C shared/scene-correlated spatial diversity.
-Compute C3 only as a labeled non-realizable bound. Evaluate D0 and report
-remaining beam-not-aimed mass, but do not execute D1 without a pattern and
-versioned cost contract. Apply the per-density propagation gate without
-expanding the grid after observing outcomes.
+No further VD task is authorized under the frozen frontier. The next research
+decision is either (a) retain this negative result and continue exploratory PPO
+on the already separate main profile without a `1e-4` claim, or (b) open a new,
+predeclared transmitter/path-diversity project with calibrated beam evidence
+and a versioned action/resource contract.
