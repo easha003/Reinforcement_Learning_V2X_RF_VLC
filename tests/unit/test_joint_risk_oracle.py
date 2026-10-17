@@ -310,3 +310,36 @@ def test_problem_rejects_incomplete_pair_local_propagation_truth() -> None:
                 if pair_id != base.pair_ids[-1]
             },
         )
+
+
+def test_recovery_residual_factors_reduce_risk_without_changing_action_contract() -> None:
+    current = _problem()
+    intervention = replace(
+        current,
+        vlc_failure_probabilities=current.vlc_failure_probabilities * 0.1,
+        optical_residual_factor=0.1,
+        collision_residual_factor=0.0,
+        half_duplex_residual_factor=0.0,
+    )
+
+    current_solution = solve_pair_local_joint_risk(current)
+    intervention_solution = solve_pair_local_joint_risk(intervention)
+
+    assert intervention_solution.total_conditional_miss_risk <= (
+        current_solution.total_conditional_miss_risk
+    )
+    assert set(intervention_solution.actions).issubset(set(ALLOWED_ACTIONS))
+    assert intervention_solution.total_rf_attempts == sum(
+        action_resources(action).reserved_rf_attempts
+        for action in intervention_solution.actions
+    )
+
+
+@pytest.mark.parametrize("field", [
+    "optical_residual_factor",
+    "collision_residual_factor",
+    "half_duplex_residual_factor",
+])
+def test_recovery_residual_factors_fail_closed(field: str) -> None:
+    with pytest.raises(JointRiskOracleError, match="must lie in"):
+        replace(_problem(), **{field: 1.1})

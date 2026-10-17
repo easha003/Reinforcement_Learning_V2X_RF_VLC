@@ -80,6 +80,9 @@ class JointRiskOracleProblem:
     vlc_failure_probabilities: NDArray[np.float64]
     exact_assignment_cap: int = MAX_EXACT_JOINT_ASSIGNMENTS
     max_search_iterations: int = MAX_SEARCH_ITERATIONS
+    optical_residual_factor: float = 1.0
+    collision_residual_factor: float = 1.0
+    half_duplex_residual_factor: float = 1.0
 
     def __post_init__(self) -> None:
         population = len(self.pair_ids)
@@ -131,6 +134,18 @@ class JointRiskOracleProblem:
             or self.max_search_iterations < 1
         ):
             raise JointRiskOracleError("search iteration limit must be positive")
+        for name, value in (
+            ("optical_residual_factor", self.optical_residual_factor),
+            ("collision_residual_factor", self.collision_residual_factor),
+            ("half_duplex_residual_factor", self.half_duplex_residual_factor),
+        ):
+            if (
+                not isinstance(value, int | float)
+                or isinstance(value, bool)
+                or not math.isfinite(float(value))
+                or not 0.0 <= float(value) <= 1.0
+            ):
+                raise JointRiskOracleError(f"{name} must lie in [0, 1]")
 
     @property
     def pair_ids(self) -> tuple[str, ...]:
@@ -157,6 +172,9 @@ class JointRiskOracleProblem:
         usable_mask: tuple[bool, ...] | None = None,
         exact_assignment_cap: int = MAX_EXACT_JOINT_ASSIGNMENTS,
         max_search_iterations: int = MAX_SEARCH_ITERATIONS,
+        optical_residual_factor: float = 1.0,
+        collision_residual_factor: float = 1.0,
+        half_duplex_residual_factor: float = 1.0,
     ) -> JointRiskOracleProblem:
         if not isinstance(decision, PopulationPolicyFrame):
             raise JointRiskOracleError(
@@ -187,12 +205,16 @@ class JointRiskOracleProblem:
             vlc_failure_probabilities=np.asarray(
                 [
                     channel_truth[pair_id].vlc_result.total_failure_probability
+                    * optical_residual_factor
                     for pair_id in pair_ids
                 ],
                 dtype=np.float64,
             ),
             exact_assignment_cap=exact_assignment_cap,
             max_search_iterations=max_search_iterations,
+            optical_residual_factor=optical_residual_factor,
+            collision_residual_factor=collision_residual_factor,
+            half_duplex_residual_factor=half_duplex_residual_factor,
         )
 
 
@@ -392,12 +414,19 @@ def _evaluate_actions(
         spec = action_resources(action)
         risk = 1.0
         if spec.uses_rf:
-            risk *= (
-                physics.attempt_risks.risk_for(
-                    problem.pair_ids[index]
-                ).total_failure_probability
-                ** spec.reserved_rf_attempts
+            pair_risk = physics.attempt_risks.risk_for(problem.pair_ids[index])
+            collision = (
+                pair_risk.collision_probability * problem.collision_residual_factor
             )
+            half_duplex = (
+                pair_risk.half_duplex_probability
+                * problem.half_duplex_residual_factor
+            )
+            decoding = pair_risk.decoding_failure_probability
+            attempt_failure = 1.0 - (1.0 - collision) * (
+                1.0 - half_duplex
+            ) * (1.0 - decoding)
+            risk *= attempt_failure**spec.reserved_rf_attempts
         if spec.uses_vlc:
             risk *= float(problem.vlc_failure_probabilities[index])
         risks.append(float(min(1.0, max(0.0, risk))))
@@ -469,9 +498,15 @@ def _best_responses(
         decoding = problem.rf_propagation_by_pair[
             pair_id
         ].decoding_failure_probability
-        access = 1.0 - (
-            1.0 - response.per_attempt_collision_probability
-        ) * (1.0 - exposure.half_duplex_probability)
+        collision = (
+            response.per_attempt_collision_probability
+            * problem.collision_residual_factor
+        )
+        half_duplex = (
+            exposure.half_duplex_probability
+            * problem.half_duplex_residual_factor
+        )
+        access = 1.0 - (1.0 - collision) * (1.0 - half_duplex)
         attempt_risk = 1.0 - (1.0 - access) * (1.0 - decoding)
         vlc = float(problem.vlc_failure_probabilities[index])
 
