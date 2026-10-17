@@ -74,7 +74,7 @@ def test_structural_dry_run_verifies_evidence_and_evaluates_zero_frames() -> Non
     report = structural_reliability_recovery_dry_run(declaration)
 
     assert report["schema"] == RELIABILITY_RECOVERY_DECLARATION_SCHEMA
-    assert report["evidence_artifacts_verified"] == 5
+    assert report["evidence_artifacts_verified"] == 6
     assert report["optical_levels_frozen"] == 6
     assert report["rf_coordination_regimes_frozen"] == 4
     assert report["maximum_declared_joint_cells_before_stop_rules"] == 24

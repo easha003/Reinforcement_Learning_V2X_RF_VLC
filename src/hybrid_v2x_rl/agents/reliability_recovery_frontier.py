@@ -48,6 +48,12 @@ _EXPECTED_EVIDENCE: Final = (
         "hybrid-rf-vlc-rl.vlc-diversity-propagation-frontier.v1",
     ),
     (
+        "vlc-diversity-frontier-declaration",
+        "configs/evaluation/vlc_diversity_frontier.yaml",
+        "771ee8e8d264c48851118940b9a9f44ad7ab52d357f8f14364d03c7198333e24",
+        None,
+    ),
+    (
         "vlc-diversity-physical-contract",
         "configs/evaluation/vlc_diversity_contract_v1.yaml",
         "2043c9f60dd084a5ca01ceaaa7fb8909275eec516b3d54726aa3de0d59f3b967",

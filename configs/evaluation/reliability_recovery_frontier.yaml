@@ -34,6 +34,10 @@ provenance:
       path: "artifacts/evaluations/vlc_diversity_propagation_frontier.json"
       sha256: "98d02f1f05f0841f88613140d250c1a38976522314433ec3a4e141d4f07b8492"
       schema: "hybrid-rf-vlc-rl.vlc-diversity-propagation-frontier.v1"
+    - id: "vlc-diversity-frontier-declaration"
+      path: "configs/evaluation/vlc_diversity_frontier.yaml"
+      sha256: "771ee8e8d264c48851118940b9a9f44ad7ab52d357f8f14364d03c7198333e24"
+      schema: null
     - id: "vlc-diversity-physical-contract"
       path: "configs/evaluation/vlc_diversity_contract_v1.yaml"
       sha256: "2043c9f60dd084a5ca01ceaaa7fb8909275eec516b3d54726aa3de0d59f3b967"

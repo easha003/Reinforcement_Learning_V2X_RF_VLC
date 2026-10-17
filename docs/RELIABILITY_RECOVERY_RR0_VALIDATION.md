@@ -2,13 +2,14 @@
 
 ## Result
 
-RR0 passed on 2026-10-16. The recovery frontier is frozen before any new
-channel outcome is calculated.
+RR0 passed on 2026-10-16. Before any new channel outcome was calculated, the
+freeze was supplemented with the exact hash of the completed VLC-frontier
+declaration used by RR2 to load its configuration stack.
 
 - Declaration: `configs/evaluation/reliability_recovery_frontier.yaml`
 - Declaration SHA-256:
-  `e60be6d6da5563b94e23e42f4cb0be07b36041a13b575fe8839187b7a92da087`
-- Frozen evidence artifacts verified: 5
+  `b8700fb837b55854557f07bcd77bcc8e5f66cbe0bb3915833ce45efb14bed4d5`
+- Frozen evidence artifacts verified: 6
 - Optical auxiliary levels: 6
 - RF coordination regimes: 4
 - Maximum joint cells before deterministic stop rules: 24

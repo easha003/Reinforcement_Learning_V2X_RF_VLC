@@ -63,12 +63,12 @@ Together these axes answer questions that the current PPO cannot answer:
 
 ### RR2 — Optical propagation screen
 
-- [ ] Reuse the frozen validation windows and current primary VLC/RF truth.
-- [ ] Evaluate the declared auxiliary factors as propagation-only necessary
+- [x] Reuse the frozen validation windows and current primary VLC/RF truth.
+- [x] Evaluate the declared auxiliary factors as propagation-only necessary
   conditions, with collision and half duplex absent.
-- [ ] Report results per density, RF-risk-weighted optical miss, fixed-action
+- [x] Report results per density, RF-risk-weighted optical miss, fixed-action
   risks, selected actions, and exact target multiples.
-- [ ] Retain all all-density survivors without adding post-hoc grid points.
+- [x] Retain all all-density survivors without adding post-hoc grid points.
 
 ### RR3 — Pair-local joint frontier
 
