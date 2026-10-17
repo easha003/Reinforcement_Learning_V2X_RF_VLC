@@ -8,8 +8,10 @@ from hybrid_v2x_rl.agents.optimistic_vlc_ppo import (
     CausalOpticalOffload,
     choose_budget,
     load_profile,
+    training_windows,
 )
 from hybrid_v2x_rl.config import config_hash
+from hybrid_v2x_rl.mean_field.frames import TraceCatalog
 
 
 def test_budget_rule_is_explicit_and_fails_closed() -> None:
@@ -39,3 +41,18 @@ def test_causal_policy_rejects_privileged_mapping_before_any_estimator_access() 
     policy = CausalOpticalOffload(estimator=None)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="must not receive channel truth"):
         policy.select_actions(None, channel_truth={})  # type: ignore[arg-type]
+
+
+def test_training_windows_cover_each_density_independent_of_catalog_order() -> None:
+    root = Path(__file__).resolve().parents[2]
+    config = load_profile(root)
+    catalog = TraceCatalog.from_splits(Path("unused-trace-root"), config.environment.splits)
+    selected = training_windows(catalog)
+    reversed_selection = training_windows(TraceCatalog(tuple(reversed(catalog.sources))))
+    assert {s.trace_id: start for s, start in selected} == {
+        s.trace_id: start for s, start in reversed_selection
+    }
+    for density in (10, 20, 30):
+        assert sorted(start for s, start in selected if s.density == density) == [0, 4492, 8984]
+    with pytest.raises(ValueError, match="three independent"):
+        training_windows(TraceCatalog(catalog.sources[1:]))

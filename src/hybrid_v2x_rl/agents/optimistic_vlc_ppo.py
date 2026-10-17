@@ -33,7 +33,7 @@ from hybrid_v2x_rl.mean_field.baselines import (
     SupervisedOpticalRiskEstimator,
 )
 from hybrid_v2x_rl.mean_field.deterministic_rollout import run_policy_rollout_with_state
-from hybrid_v2x_rl.mean_field.frames import TraceCatalog
+from hybrid_v2x_rl.mean_field.frames import FrameTraceSource, TraceCatalog
 from hybrid_v2x_rl.mean_field.normalization import ObservationNormalizer
 from hybrid_v2x_rl.mean_field.optical_execution import (
     serve_optical_packets,
@@ -94,6 +94,15 @@ def choose_budget(worst_causal_miss: float) -> float:
     if selected is None:
         raise ValueError("causal baseline exceeds the predeclared exploratory budget grid")
     return selected
+
+
+def training_windows(catalog: TraceCatalog) -> tuple[tuple[FrameTraceSource, int], ...]:
+    """Cover early/middle/late at each density, independent of catalog ordering."""
+    sources = catalog.for_split("train")
+    expected = {(density, replicate) for density in (10, 20, 30) for replicate in range(3)}
+    if len(sources) != len(expected) or {(s.density, s.replicate) for s in sources} != expected:
+        raise ValueError("preparation requires three independent training traces per density")
+    return tuple((source, (0, 4492, 8984)[source.replicate]) for source in sources)
 
 
 @dataclass(frozen=True)
@@ -218,8 +227,7 @@ def prepare(root: Path, trace_root: Path) -> Path:
         columns: tuple[str, ...] = ()
         # Three independently seeded training traces per density; fixed early,
         # middle, late windows. No fit on validation/test, no labels in actor input.
-        for index, src in enumerate(catalog.for_split("train")):
-            start = (0, 4492, 8984)[index % 3]
+        for src, start in training_windows(catalog):
             path = output / "train" / f"{profile}--{src.trace_id}--{start}.json"
             cached = _cached(path, provenance)
             if cached is None:

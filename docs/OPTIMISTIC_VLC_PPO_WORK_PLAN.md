@@ -71,7 +71,7 @@ hardware calibration is not a blocker for this user-authorized optimistic study.
 
 ## Verification and operation
 
-- 151 focused tests passed: configuration, optical service and AV equivalence,
+- 152 focused tests passed: configuration, optical service and AV equivalence,
   actor causality, packet outcomes, deterministic rollout, PPO training and
   checkpoint restoration regressions.
 - Ruff passed for all changed Python files. Strict mypy passed for the new
@@ -89,5 +89,12 @@ hardware calibration is not a blocker for this user-authorized optimistic study.
   `artifacts/logs/optimistic-vlc-job/` and the two new PPO output directories.
   The supervisor records progress locally; it does not send chat notifications.
 
-Status: implementation and regression checks complete; numerical preparation,
-smoke and full launch pending.
+The initial preparation attempt was stopped before PPO: an interleaved catalog
+order exposed a training-window selection bug. Windows now follow replicate
+indices (000 early, 001 middle, 002 late) at **every** density, with an
+order-invariance regression test. Partial outputs and process records are
+preserved under the `*-superseded-window-order-20261017` artifact directories;
+they are not reused by the corrected campaign.
+
+Status: implementation and regression checks complete; corrected numerical
+preparation in progress. Smoke and full launch remain gated on its result.
