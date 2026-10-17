@@ -6,6 +6,11 @@ The completed AV0–AV8 study is preserved as diagnostic evidence. The subsequen
 user-authorized optimistic causal PPO preparation and fresh-run gates are tracked
 in [OPTIMISTIC_VLC_PPO_WORK_PLAN.md](OPTIMISTIC_VLC_PPO_WORK_PLAN.md). This does not
 retroactively change the earlier profile or claim all-density `1e-4` feasibility.
+Preparation and smoke/restoration passed; a fresh 10-million-transition seed-1001
+run started on 2026-10-17 at 13:06 EDT. Its exploratory curriculum is
+`0.10 → 0.075 → 0.05`, selected from the matched causal baseline, not a claim that
+the scientific `1e-4` target is feasible. See the linked closure for the
+finite-optical-service limitations and the [matched report](OPTIMISTIC_VLC_PPO_PREFLIGHT.md).
 
 ## Document purpose
 

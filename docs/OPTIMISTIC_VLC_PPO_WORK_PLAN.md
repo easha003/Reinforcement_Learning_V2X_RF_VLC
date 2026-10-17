@@ -44,23 +44,25 @@ simulation extension, not a calibrated hardware or road-deployment claim.
 1. [x] Freeze configuration and implement common optical physics/service path.
 2. [x] Test selection equivalence, endpoint capacity, missed-service accounting,
    causal information/feedback boundaries, and historical compatibility.
-3. [ ] Collect train-only causal rows and fit the baseline estimator. Evaluate
+3. [x] Collect train-only causal rows and fit the baseline estimator. Evaluate
    original/roof profiles on matched validation windows with fixed DUP-4,
    causal selective offload, and oracle selective offload. Report service drops,
    miss, cost, and action shares; keep held-out test traces closed.
-4. [ ] Freeze an explicitly exploratory curriculum after the matched check.
+4. [x] Freeze an explicitly exploratory curriculum after the matched check.
    Select its final budget from 0.001/0.003/0.01/0.03/0.05/0.1/0.2/0.5, taking
    the smallest value at least 1.25 times the worst-density causal-baseline mean
    for the roof architecture. No selected value replaces the scientific `1e-4`
    target or implies held-out feasibility. If no value fits, stop for review.
-5. [ ] Run one balanced three-density PPO smoke iteration and verify finite
+5. [x] Run one balanced three-density PPO smoke iteration and verify finite
    metrics, action accounting, source/configuration hashes and checkpoint restore.
-6. [ ] Launch one fresh seed-1001 full 10-million-transition CPU run in a new
+6. [x] Launch one fresh seed-1001 full 10-million-transition CPU run in a new
    output directory. Preserve the earlier PPO run. Poll heavy training hourly.
 
-The 10^-4 building-blocked propagation limit remains; this work measures causal
-learning and resource trade-offs, not a promise to defeat that limit. Missing
-hardware calibration is not a blocker for this user-authorized optimistic study.
+The previously observed density-20 building-blocked propagation floor is not
+removed. That result applies to the frozen validation sample and model, not all
+possible hybrid designs. This work measures causal learning and resource
+trade-offs. Missing hardware calibration is not a blocker for this
+user-authorized optimistic study.
 
 ## Outputs
 
@@ -71,9 +73,10 @@ hardware calibration is not a blocker for this user-authorized optimistic study.
 
 ## Verification and operation
 
-- 152 focused tests passed: configuration, optical service and AV equivalence,
+- 247 focused tests passed: configuration, optical service and AV equivalence,
   actor causality, packet outcomes, deterministic rollout, PPO training and
-  checkpoint restoration regressions.
+  checkpoint restoration regressions, geometry leakage, baseline ordering,
+  congestion/link feedback, metrics and population binding.
 - Ruff passed for all changed Python files. Strict mypy passed for the new
   preparation runner and affected rollout/outcome/feedback modules.
 - The disabled-profile historical configuration hash remains
@@ -96,5 +99,57 @@ order-invariance regression test. Partial outputs and process records are
 preserved under the `*-superseded-window-order-20261017` artifact directories;
 they are not reused by the corrected campaign.
 
-Status: implementation and regression checks complete; corrected numerical
-preparation in progress. Smoke and full launch remain gated on its result.
+## Preparation closure and full-run launch — 2026-10-17
+
+All six tasks through **launch** are complete. Training itself is still running;
+this does not close Phase 8, establish convergence, or establish feasibility.
+
+- Code commits: `71f90d4` (integration), `fa491a7` (window-order correction),
+  published on `auxiliary-vlc-offload`; the previous PPO run is untouched.
+- Each architecture's estimator used 40,135 causal training rows from nine
+  training traces, with early/middle/late coverage at every density.
+- Each architecture was checked on the same 144 validation frames and 69,626
+  pair packets. Fixed-policy counterfactual risks matched the authoritative
+  rollout. No test-trace body was opened.
+- See [the complete matched report](OPTIMISTIC_VLC_PPO_PREFLIGHT.md). The roof
+  causal offload miss means were 0.02505538, 0.01475660 and 0.01485521 at
+  densities 10/20/30. These are **worse**, not better, than primary causal
+  offload (0.00455929, 0.00227788, 0.00151914).
+- Roof fixed DUP-4 improves miss modestly over primary fixed DUP-4, but at
+  increased normalized cost. This is not evidence that the roof architecture
+  improves the overall causal reliability/cost frontier.
+- With the roof's longer bundle, 136/7,938, 289/23,204 and 577/38,484 optical
+  requests lack a complete endpoint-service slot. All three comparison policies
+  request optical service for every packet (VLC or DUP-4), so their denial counts
+  agree. Offloading a denied packet to VLC alone removes its RF safety copy.
+- The optical-truth threshold comparator is **not** a service-aware optimal
+  oracle. A perfect propagation estimate does not guarantee optical admission.
+  PPO also has RF-only actions that can release optical slots; whether it learns
+  a useful improvement is an open experimental question, not an assumed gain.
+- The predeclared rule gives `1.25 × 0.02505538 = 0.03131922`; the next allowed
+  grid value is **0.05**. Curriculum budgets are **0.10 → 0.075 → 0.05** over
+  10%/20%/70% of the transition budget. These are exploratory miss allowances,
+  much weaker than `1e-4`; even success at them would not meet the scientific
+  target. The cost objective does not force the learner to use VLC.
+- Frozen training configuration SHA-256:
+  `1d4cf947ac9eade2a24f643b43c4a87a6e5ed5f088f4d386a00efd1a07070a99`.
+- Local evidence SHA-256 values: `preflight.json`
+  `533b43ead46fb3be02d55faa72bdf3c99ab4a913c85fa157559309bc2a04621d`;
+  `smoke.json`
+  `28eb6f4ce5aae71e18cc2bc68b77eec8f4eb3a921265a7dcec1c68db53b1a1e3`.
+- Smoke passed: one optimizer iteration, 10,205 environment transitions,
+  5,342 learning rows, 60 minibatch updates, all three densities and all nine
+  actions represented. Checkpoint SHA validation and full state restoration
+  passed. Smoke data/checkpoints are separate from the fresh full run.
+- Full training started at **13:06:06 EDT**, fresh seed **1001**, CPU, configured
+  **10,000,000** environment transitions. The balanced-round stopping rule can
+  leave a small unused budget tail. Output:
+  `artifacts/logs/optimistic-vlc-ppo-full-seed1001/`.
+- Verified at the first hourly check (~13:20 EDT): one completed update,
+  42,668 transitions (0.42668%) and a saved checkpoint; worker PID `96899`,
+  supervisor PID `96898`. Iteration metrics use zero-based index `0` for that
+  first completed update. These are early training observations, not final results.
+- The first hourly supervisor record was written successfully. Local status
+  checks repeat every 3,600 seconds; chat notifications are not provided by this
+  supervisor. Do not restart, change source/configuration, or reuse its output
+  directory while the run remains active.
