@@ -1,0 +1,49 @@
+schema: hybrid-rf-vlc-rl.auxiliary-vlc-offload.v1
+base_commit: 1041b117eb7aa3f26bceb76f5d4ffd9d27a43c65
+source_declaration: configs/evaluation/vlc_diversity_frontier.yaml
+source_declaration_sha256: 771ee8e8d264c48851118940b9a9f44ad7ab52d357f8f14364d03c7198333e24
+objective:
+  payload_bytes: 300
+  deadline_s: 0.010
+  generation_period_s: 0.100
+  miss_budget: 0.0001
+  densities: [10, 20, 30]
+  split: validation
+  windows: 9
+  frames_per_window: 16
+optical:
+  pattern: artifacts/calibration/vlc/headlamp-r112-compliant-wide-v2/manifest.json
+  pattern_sha256: 7cfc69bd72bcc0d7f29d1c1ef07c5710e6735a7e083c67487d5454debee54ae2
+  evidence_status: existing-regulatory-envelope-reoriented-model-sensitivity
+  additional_emitter_power_scale: 1.0
+  receiver_semi_angle_deg: 60.0
+  auxiliary_airtime_s: 0.0024
+  primary_airtime_s: 0.0024
+  decoding_combination: selection-minimum-no-independent-decoding-gain
+  blockage: shared-scene-vehicles-and-buildings
+  elevated_mount_clearance_m: 0.05
+  auxiliary_activation_cost_units: 1.0
+  cost_interpretation: per-emitter-block-normalized-units-not-joules
+  profiles:
+    - {id: control, placement: original, yaw_deg: []}
+    - {id: front-sides, placement: bumper, yaw_deg: [-45, 45]}
+    - {id: cardinal-sectors, placement: bumper, yaw_deg: [0, 90, 180, 270]}
+    - {id: roof-cardinal, placement: roof, yaw_deg: [0, 90, 180, 270]}
+    - {id: roof-eight-sectors, placement: roof, yaw_deg: [0, 45, 90, 135, 180, 225, 270, 315]}
+  diagnostic_bound: perfect-aiming-and-decoding-on-clear-roof-ray
+offload:
+  thresholds: [0.00001, 0.0001, 0.001]
+  rf_attempts: [1, 2, 3, 4]
+  preserves_unusable_fallback: true
+scheduling:
+  full_carrier_resources: [4]
+  rf_attempt_airtime_s: 0.002
+  guard_s: 0.0
+  coordination_overhead_s: 0.0
+  interpretation: ideal-centralized-schedule-with-explicit-conflict-and-endpoint-reservations
+  extra_capacity_authorized: false
+execution:
+  training_authorized: false
+  test_split_authorized: false
+  monitor_interval_minutes: 60
+  output_directory: artifacts/evaluations/auxiliary_vlc
