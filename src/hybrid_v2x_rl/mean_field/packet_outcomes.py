@@ -498,7 +498,15 @@ def _validate_vlc_result(
             context={"pair_id": pair_id},
         )
 
-    if result.is_geometric_failure:
+    if result.failure_cause is FailureCause.DECODING_LATE:
+        # No complete optical endpoint reservation fits within the deadline.
+        # This is a service failure, not invented occlusion or decoding noise.
+        if (result.success or result.total_failure_probability != 1.0
+                or result.received_power_w != 0.0 or result.electrical_snr != 0.0):
+            raise PacketOutcomeError("unserved optical copy must have unit miss and no signal")
+        expected_success = False
+        expected_cause = FailureCause.DECODING_LATE
+    elif result.is_geometric_failure:
         expected_success = False
         expected_cause = (
             FailureCause.VLC_OCCLUSION

@@ -718,3 +718,72 @@ def test_contextual_and_supervised_features_exclude_temporal_link_history() -> N
     for features in (CONTEXTUAL_FEATURES, OPTICAL_ESTIMATOR_FEATURES):
         assert forbidden.isdisjoint(features)
         assert not any("_history[" in name for name in features)
+
+
+def test_optical_execution_serves_finite_packets_without_truth_or_feedback_leakage(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    from dataclasses import replace
+
+    from hybrid_v2x_rl.agents.optimistic_vlc_ppo import load_profile
+    from hybrid_v2x_rl.core.enums import FailureCause, Link
+    from hybrid_v2x_rl.mean_field import deterministic_rollout as rollout_module
+    from hybrid_v2x_rl.mean_field.seeding import EnvironmentSeedState
+
+    config = load_profile(Path.cwd(), final_budget=0.01)
+    artifact = MobilityTraceWriter(ArtifactStore(tmp_path / "optical"), rows_per_part=20).write(
+        trace_id=TRACE_ID,
+        vehicles=[_vehicle(t * 0.05, v) for t in range(7) for v in range(1, 5)], signals=(),
+        pairs=tuple(_pair(f"pair-{v}", "veh-1", f"veh-{v}", 0, 0.3, "trace_end")
+                    for v in (2, 3, 4)),
+        network_definition="{}", route_definition="{}", resolved_config_yaml="test: optical\n",
+        config_hash=config_hash(config), code_version="test", random_seeds={"mobility": 13},
+    )
+    source = FrameTraceSource.discover(artifact.path, expected_split="train")
+
+    class Probe:
+        name = "optical-causal-integration-probe"
+        requires_oracle_truth = False
+
+        def __init__(self):
+            self.observations = []
+            self.denied = 0
+            self.usable = 0
+
+        def select_actions(self, decision, *, channel_truth):
+            assert channel_truth is None
+            self.observations.append(decision.observation.actor_observations.copy())
+            self.usable += sum(decision.actor_frame.usable_mask)
+            assert decision.observation.actor_observations.shape[1] == 37
+            return tuple(PolicyAction.VLC if row.usable else None for row in decision.actor_frame.rows)
+
+        def observe_frame(self, *, decision, outcomes, **kwargs):
+            randomness = EnvironmentSeedState.from_config(config).for_trace(decision.frame.trace_id)
+            tapes = randomness.packet_tapes(decision.frame)
+            for outcome in outcomes.pair_outcomes:
+                if outcome.vlc_result.failure_cause is FailureCause.DECODING_LATE:
+                    self.denied += 1
+                    assert outcome.vlc_miss_probability == 1
+                    assert not outcome.vlc_delivered
+                    assert Link.VLC not in randomness.feedback_measurements(outcome, tapes[outcome.pair_id])
+
+    first = Probe()
+    initial = run_policy_rollout_with_state(config, source, policy=first, frame_observer=first, max_frames=3)
+    assert first.denied == 3
+    assert first.usable > 0
+    assert initial.report.transitions == 9
+    assert initial.report.reward_sum <= -81
+    original = rollout_module.bundle_result
+
+    def altered(primary, **kwargs):
+        value = original(primary, **kwargs)
+        if math.isclose(kwargs["transmitter"].time_s, 0.1):
+            return replace(value, total_failure_probability=1.0, decoding_failure_probability=1.0,
+                           success=False, occluded=True, failure_cause=FailureCause.VLC_OCCLUSION)
+        return value
+
+    monkeypatch.setattr(rollout_module, "bundle_result", altered)
+    second = Probe()
+    run_policy_rollout_with_state(config, source, policy=second, frame_observer=second, max_frames=3)
+    # Current channel changes cannot change that frame's already assembled input.
+    np.testing.assert_array_equal(first.observations[1], second.observations[1])

@@ -1,0 +1,9 @@
+# AV geometry, now with causal execution and finite optical endpoint service.
+project:
+  experiment: "optimistic-causal-vlc-offload-300B-10ms-v1"
+  description: "Roof optical bundle with causal PPO and ideal zero-overhead endpoint service"
+vlc:
+  execution_profile: "roof-eight-serial-v1"
+cost:
+  rf_activation: 1.0
+  vlc_activation: 9.0

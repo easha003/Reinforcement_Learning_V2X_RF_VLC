@@ -221,6 +221,7 @@ def _without_legacy_equivalent_defaults(data: dict[str, Any]) -> dict[str, Any]:
 
     normalized = data
     defaults: tuple[tuple[tuple[str, ...], object], ...] = (
+        (("vlc", "execution_profile"), None),
         (("rf", "full_carrier_resources"), 1),
         (("rf", "sensing_band"), "nominal"),
         (

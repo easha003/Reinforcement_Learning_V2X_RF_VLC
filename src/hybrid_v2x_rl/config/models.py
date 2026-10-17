@@ -322,6 +322,8 @@ class VLCConfig(ConfigModel):
     ambient_condition: Literal["clear_night", "clear_day"]
     complete_blockage_main: bool = True
     residual_optical_floor_enabled: bool = False
+    # None exactly preserves historical channel and packet-service semantics.
+    execution_profile: Literal["primary-serial-v1", "roof-eight-serial-v1"] | None = None
     timing: PhyTimingConfig
 
     @model_validator(mode="after")

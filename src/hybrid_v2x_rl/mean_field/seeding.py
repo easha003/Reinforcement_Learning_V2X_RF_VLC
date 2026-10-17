@@ -23,7 +23,7 @@ from types import MappingProxyType
 from typing import Final
 
 from hybrid_v2x_rl.config.models import ProjectConfig
-from hybrid_v2x_rl.core.enums import Link
+from hybrid_v2x_rl.core.enums import FailureCause, Link
 from hybrid_v2x_rl.core.errors import HybridV2XError
 from hybrid_v2x_rl.core.randomness import derive_child_seed
 from hybrid_v2x_rl.env.feedback import reported_quality
@@ -207,7 +207,8 @@ class TraceRandomness:
         exact: dict[Link, float] = {}
         if outcome.rf_attempt_risk is not None:
             exact[Link.RF] = outcome.rf_attempt_risk.propagation.sinr_db
-        if outcome.vlc_result is not None:
+        if (outcome.vlc_result is not None
+                and outcome.vlc_result.failure_cause is not FailureCause.DECODING_LATE):
             exact[Link.VLC] = outcome.vlc_result.snr_db
         return MappingProxyType(
             {

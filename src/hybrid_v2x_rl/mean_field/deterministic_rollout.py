@@ -18,7 +18,7 @@ import hashlib
 import json
 import math
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final, Protocol, cast
@@ -51,6 +51,11 @@ from hybrid_v2x_rl.mean_field.local_rf_pipeline import LocalRFPhysicsModel
 from hybrid_v2x_rl.mean_field.normalization import (
     ObservationNormalizationState,
     ObservationNormalizer,
+)
+from hybrid_v2x_rl.mean_field.optical_execution import (
+    bundle_result,
+    serve_optical_packets,
+    validate_optical_execution,
 )
 from hybrid_v2x_rl.mean_field.packet_outcomes import (
     FramePacketOutcomes,
@@ -571,6 +576,10 @@ def run_policy_rollout_with_state(
         vlc_diversity_contract, VlcDiversityPhysicalContract
     ):
         raise DeterministicRolloutError("VLC diversity contract is invalid")
+    optical_profile = config.vlc.execution_profile
+    validate_optical_execution(config)
+    if optical_profile is not None and vlc_diversity_contract is not None:
+        raise DeterministicRolloutError("optical execution and historical diversity overrides conflict")
     resolved_vlc_airtime_s = config.vlc.timing.airtime_s
     if vlc_diversity_contract is not None:
         timing = cast(Mapping[str, object], vlc_diversity_contract.payload["timing"])
@@ -682,6 +691,8 @@ def run_policy_rollout_with_state(
         "vlc_diversity_profile_id": vlc_diversity_profile_id,
         "vlc_diversity_timing_profile_id": vlc_diversity_timing_profile_id,
     }
+    if optical_profile is not None:
+        policy_identity["optical_execution_profile"] = optical_profile
     _fingerprint_update(digest, policy_identity)
     _fingerprint_update(
         tape_digest,
@@ -757,6 +768,19 @@ def run_policy_rollout_with_state(
             )
             for pair in frame.pairs
         }
+        if optical_profile is not None:
+            for pair in frame.pairs:
+                evaluation = channel_evaluations[pair.pair_id]
+                channel_evaluations[pair.pair_id] = replace(
+                    evaluation,
+                    vlc_result=bundle_result(
+                        evaluation.vlc_result, profile=optical_profile,
+                        base=physical.lifecycle.vlc, transmitter=pair.transmitter,
+                        receiver=pair.receiver, spatial=frame.spatial_index,
+                        buildings=local_rf_model.buildings,
+                        draw=tapes[pair.pair_id].vlc.decoding_draw,
+                    ),
+                )
         decision = PopulationPolicyFrame(
             frame=frame,
             actor_frame=actor_frame,
@@ -817,6 +841,14 @@ def run_policy_rollout_with_state(
             for row in ledger.pair_accounting
             if row.uses_vlc
         }
+        optical_completion: Mapping[str, float] = {}
+        if optical_profile is not None:
+            optical_service = serve_optical_packets(
+                frame, ledger, vlc_results, profile=optical_profile,
+                deadline_s=config.service.deadline_s,
+            )
+            vlc_results = dict(optical_service.results)
+            optical_completion = optical_service.completion_s
         outcomes = assemble_frame_outcomes(
             ledger,
             local_rf_physics,
@@ -829,7 +861,8 @@ def run_policy_rollout_with_state(
             spec = action_resources(outcome.action)
             completion_s = max(
                 len(outcome.rf_attempts) * config.rf.timing.airtime_s,
-                resolved_vlc_airtime_s if spec.uses_vlc else 0.0,
+                optical_completion.get(outcome.pair_id, resolved_vlc_airtime_s)
+                if spec.uses_vlc else 0.0,
             )
             if completion_s > config.service.deadline_s + 1e-12:
                 raise DeterministicRolloutError(

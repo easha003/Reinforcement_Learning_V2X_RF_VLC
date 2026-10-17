@@ -1,5 +1,12 @@
 # Hybrid RF/VLC Reinforcement-Learning Extension — Work Plan
 
+## Current auxiliary-VLC continuation
+
+The completed AV0–AV8 study is preserved as diagnostic evidence. The subsequent
+user-authorized optimistic causal PPO preparation and fresh-run gates are tracked
+in [OPTIMISTIC_VLC_PPO_WORK_PLAN.md](OPTIMISTIC_VLC_PPO_WORK_PLAN.md). This does not
+retroactively change the earlier profile or claim all-density `1e-4` feasibility.
+
 ## Document purpose
 
 This document defines the Phase 0–9 execution plan for the reinforcement-learning extension of the hybrid RF/VLC V2X system.
