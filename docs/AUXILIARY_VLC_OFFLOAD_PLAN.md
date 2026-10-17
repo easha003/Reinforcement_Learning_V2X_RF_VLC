@@ -5,6 +5,21 @@ The user requested uninterrupted execution through AV8. Scientific gates can
 close later stages with an explicit negative/blocked verdict; a missing physical
 path must never be replaced by an invented independent rescue probability.
 
+## Closure
+
+The AV0–AV8 numerical study is complete. See the
+[results and matched comparisons](AUXILIARY_VLC_OFFLOAD_RESULTS.md).
+No evaluated configuration meets the mean `1e-4` target at all three densities.
+AV3's model implementation is complete, but measured auxiliary hardware
+calibration remains unavailable. AV4 fails the propagation gate; AV5–AV8 were
+completed as diagnostics, not as authorization for PPO or a deployable design.
+
+Selective offload using the original VLC hardware gives a substantial gain;
+auxiliary roof sectors provide an additional gain. The remaining density-20
+propagation floor is `1.182919e-4`, concentrated in three observations of one
+building-blocked pair. This conclusion applies to the frozen validation sample
+and model assumptions, not all traffic realizations or all hybrid designs.
+
 ## Frozen experiment
 
 - Existing Manhattan traces, densities 10/20/30 vehicles/lane-km, 300 B,
@@ -72,5 +87,6 @@ against historical truth; strict physical sensitivity reports this difference.
 - `configs/evaluation/auxiliary_vlc_offload.yaml`: frozen declaration.
 - `artifacts/evaluations/auxiliary_vlc/`: snapshots, numerical results, plots.
 - `docs/AUXILIARY_VLC_OFFLOAD_RESULTS.md`: AV0–AV8 decisions and evidence.
+- `docs/AUXILIARY_VLC_VERIFICATION.md`: executed checks and isolation record.
 - Focused physics/scheduling tests, regression for the affected interfaces,
   lint, and type checks; no unrelated repeated full-suite run.

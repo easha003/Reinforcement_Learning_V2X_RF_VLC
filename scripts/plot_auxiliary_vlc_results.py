@@ -69,7 +69,8 @@ def main() -> None:
                        [max(r[f"{mechanism}_mean_miss"], 1e-12) for r in rows],
                        marker=marker, label=mechanism)
         ax.axhline(1e-4, color="black", ls="--")
-        ax.set(yscale="log", xlabel="Requested RF attempts per packet", ylabel="Mean conditional miss",
+        ax.set(yscale="log", xlabel="Requested RF attempts per packet",
+               ylabel="Mean conditional miss (plot floor 10⁻¹²)",
                title=f"Density {density}")
         ax.legend()
     fig.suptitle(f"Selective optical offload and explicit RF scheduling: {selected}")
