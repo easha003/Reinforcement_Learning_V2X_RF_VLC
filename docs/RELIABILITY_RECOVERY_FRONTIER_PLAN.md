@@ -1,5 +1,9 @@
 # Reliability Recovery Frontier Plan
 
+Status: RR0--RR4 complete on 2026-10-16. The study demonstrates a
+counterfactual feasible region but does not identify a realizable optical
+candidate or scheduler and does not authorize an exact-target PPO claim.
+
 ## Purpose
 
 This branch determines what must change before another physical VLC design or
@@ -72,26 +76,26 @@ Together these axes answer questions that the current PPO cannot answer:
 
 ### RR3 — Pair-local joint frontier
 
-- [ ] For each RF coordination regime, scan optical levels from weakest to
+- [x] For each RF coordination regime, scan optical levels from weakest to
   strongest intervention.
-- [ ] Stop within a regime after its first all-density feasible level; preserve
+- [x] Stop within a regime after its first all-density feasible level; preserve
   infeasible and inconclusive cells.
-- [ ] Recompute pair-local load, action allocation, collision, half duplex,
+- [x] Recompute pair-local load, action allocation, collision, half duplex,
   optical offload, candidate risk, and certified lower bound in every cell.
-- [ ] Monitor a heavy run at the standing one-hour interval.
+- [x] Monitor the heavy run at the standing one-hour interval.
 
 ### RR4 — Translate the boundary
 
-- [ ] Identify the weakest passing counterfactual and the mechanism reductions
+- [x] Identify the weakest passing counterfactual and the mechanism reductions
   it requires.
-- [ ] Convert the optical result into a target for RF-hard-row coverage,
+- [x] Convert the optical result into a target for RF-hard-row coverage,
   conditional miss probability, radiation pattern, power, correlation, and
   activation cost.
-- [ ] Convert the RF result into a minimal conflict-aware scheduling contract
+- [x] Convert the RF result into a minimal conflict-aware scheduling contract
   with explicit timing and half-duplex constraints.
-- [ ] Decide whether to implement hardware, scheduling, both, or retain an
+- [x] Decide whether to implement hardware, scheduling, both, or retain an
   infeasibility/mechanism result.
-- [ ] Do not begin PPO until a realizable candidate—not merely a bound—passes
+- [x] Do not begin PPO until a realizable candidate—not merely a bound—passes
   the joint feasibility gate, unless a new exploratory override is recorded.
 
 ## Scientific stop rules
