@@ -54,12 +54,12 @@ Together these axes answer questions that the current PPO cannot answer:
 
 ### RR1 — Counterfactual risk kernel
 
-- [ ] Implement a diagnostic-only risk transform for the auxiliary optical
+- [x] Implement a diagnostic-only risk transform for the auxiliary optical
   residual factor and RF collision/half-duplex residual factors.
-- [ ] Keep the production environment and nine-action contract unchanged.
-- [ ] Test identity, perfect-removal limits, probability bounds, monotonicity,
+- [x] Keep the production environment and nine-action contract unchanged.
+- [x] Test identity, perfect-removal limits, probability bounds, monotonicity,
   RF-attempt exponentiation, DUP composition, and action ranking.
-- [ ] Prove that the kernel cannot be enabled by a training configuration.
+- [x] Prove that the kernel cannot be enabled by a training configuration.
 
 ### RR2 — Optical propagation screen
 
