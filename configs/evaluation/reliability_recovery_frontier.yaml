@@ -1,0 +1,134 @@
+schema: "hybrid-rf-vlc-rl.reliability-recovery-frontier-declaration.v1"
+frozen_date: "2026-10-16"
+
+objective:
+  payload_bytes: 300
+  deadline_s: 0.010
+  miss_budget: 0.0001
+  densities_vehicles_per_lane_km: [10.0, 20.0, 30.0]
+  required_split: "validation"
+  reliability_definition: "mean conditional end-to-end packet deadline-miss probability"
+  purpose: "quantify the minimum optical-tail rescue and RF-access coordination needed before specifying new hardware, scheduling, or PPO"
+
+provenance:
+  branch_point_commit: "450afebd6d6bf019716cf71b99e56ffba29ced53"
+  environment_seed: 20260728
+  actor_used: false
+  checkpoint_used: false
+  training_performed: false
+  test_split_opened: false
+  evidence:
+    - id: "validation-windows"
+      path: "artifacts/evaluations/phase8_state_regime_audit.json"
+      sha256: "35b240c2fc58b46f02999d225663b6a91803509309cf098b4927e19aa6a7b2a7"
+      schema: "hybrid-rf-vlc-rl.state-regime-audit.v3"
+    - id: "vlc-baseline-audit"
+      path: "artifacts/evaluations/vlc_diversity_baseline_audit.json"
+      sha256: "dc4dd91077748cf4b0e14bd658b9e7745c98688d8c002acbf95fd6148cfd673a"
+      schema: "hybrid-rf-vlc-rl.vlc-diversity-baseline-audit.v1"
+    - id: "exploratory-joint-baseline"
+      path: "artifacts/evaluations/phase8_exploratory_joint_override.json"
+      sha256: "7c463a464246ed15af6f7f634e2776c1587cef3315c142cc8a1121ebcdd643a4"
+      schema: "hybrid-rf-vlc-rl.exploratory-joint-override-result.v1"
+    - id: "vlc-diversity-propagation-frontier"
+      path: "artifacts/evaluations/vlc_diversity_propagation_frontier.json"
+      sha256: "98d02f1f05f0841f88613140d250c1a38976522314433ec3a4e141d4f07b8492"
+      schema: "hybrid-rf-vlc-rl.vlc-diversity-propagation-frontier.v1"
+    - id: "vlc-diversity-physical-contract"
+      path: "configs/evaluation/vlc_diversity_contract_v1.yaml"
+      sha256: "2043c9f60dd084a5ca01ceaaa7fb8909275eec516b3d54726aa3de0d59f3b967"
+      schema: null
+
+frozen_baseline:
+  service: "300B-10ms-1e-4"
+  rf_profile: "qpsk-2p0ms__rx2-mrc-independent-ideal-zero-loss__rf-capacity-4x__nominal"
+  optical_profile: "vlc-direct-wide-60deg__ook-4p5mbps__2p4ms__rate-1of4"
+  contention_model: "pair-local-200m"
+  half_duplex_model: "endpoint-specific"
+  fallback_action: "DUP-4"
+  propagation_worst_density_mean: 0.0001182919226271053
+  joint_risk_by_density:
+    "10": 0.0008577270842049645
+    "20": 0.007473536273655897
+    "30": 0.013031727623604678
+
+counterfactual_axes:
+  optical_auxiliary:
+    interpretation: "uniform independent auxiliary-path bound; not a calibrated or realizable transmitter profile"
+    combination_rule: "p_vlc_combined = p_vlc_primary * auxiliary_residual_miss_factor"
+    evaluation_order:
+      - id: "aux-none"
+        auxiliary_residual_miss_factor: 1.0
+        optical_rescue_probability: 0.0
+      - id: "aux-rescue-90pct"
+        auxiliary_residual_miss_factor: 0.1
+        optical_rescue_probability: 0.9
+      - id: "aux-rescue-99pct"
+        auxiliary_residual_miss_factor: 0.01
+        optical_rescue_probability: 0.99
+      - id: "aux-rescue-99p9pct"
+        auxiliary_residual_miss_factor: 0.001
+        optical_rescue_probability: 0.999
+      - id: "aux-rescue-99p99pct"
+        auxiliary_residual_miss_factor: 0.0001
+        optical_rescue_probability: 0.9999
+      - id: "aux-perfect-bound"
+        auxiliary_residual_miss_factor: 0.0
+        optical_rescue_probability: 1.0
+    physical_claim_allowed: false
+  rf_coordination:
+    interpretation: "mechanism-removal bounds applied after pair-local load and endpoint reservations are constructed"
+    evaluation_order:
+      - id: "current-access"
+        collision_residual_factor: 1.0
+        half_duplex_residual_factor: 1.0
+      - id: "collision-removed-bound"
+        collision_residual_factor: 0.0
+        half_duplex_residual_factor: 1.0
+      - id: "half-duplex-removed-bound"
+        collision_residual_factor: 1.0
+        half_duplex_residual_factor: 0.0
+      - id: "collision-and-half-duplex-removed-bound"
+        collision_residual_factor: 0.0
+        half_duplex_residual_factor: 0.0
+    scheduler_claim_allowed: false
+
+stages:
+  - id: "RR0"
+    name: "declaration-and-provenance-freeze"
+    evaluates_channel_frames: false
+  - id: "RR1"
+    name: "counterfactual-risk-kernel-and-invariants"
+    evaluates_channel_frames: false
+  - id: "RR2"
+    name: "optical-propagation-necessary-condition-scan"
+    stop_rule: "retain every auxiliary level at or below 1e-4 for every density; stop the project if even the perfect auxiliary bound fails"
+  - id: "RR3"
+    name: "pair-local-optical-by-coordination-frontier"
+    scan_rule: "within each RF coordination regime, evaluate auxiliary levels in declared order and stop after the first all-density feasible level"
+    certificate_rule: "a passing realizable candidate is feasible; a failed candidate is infeasible only if its certified lower bound exceeds the target or every frame is solved exactly; otherwise it is inconclusive"
+  - id: "RR4"
+    name: "hardware-and-scheduler-requirement-translation"
+    decision_rule: "translate the weakest passing counterfactual into measurable optical coverage and RF coordination requirements; do not authorize PPO from a counterfactual bound"
+
+execution:
+  validation_windows: 9
+  windows_per_density: 3
+  frames_per_window: 16
+  exact_assignment_cap: 100000
+  max_search_iterations: 16
+  no_adaptive_axis_expansion: true
+  no_training_during_frontier: true
+  no_test_split: true
+  heavy_run_monitor_interval_minutes: 60
+  output_paths:
+    propagation: "artifacts/evaluations/reliability_recovery_propagation_frontier.json"
+    joint: "artifacts/evaluations/reliability_recovery_joint_frontier.json"
+    final_report: "docs/RELIABILITY_RECOVERY_FRONTIER_RESULTS.md"
+
+claim_boundary:
+  exact_target_required_per_density: true
+  counterfactual_is_not_implementation: true
+  counterfactual_cannot_authorize_training: true
+  physical_candidate_requires_calibrated_pattern_power_cost_and_correlation: true
+  scheduler_candidate_requires_explicit_conflict_timing_and_resource_contract: true
