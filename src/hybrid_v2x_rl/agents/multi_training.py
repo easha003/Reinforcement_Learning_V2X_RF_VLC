@@ -15,6 +15,11 @@ from typing import Final
 import numpy as np
 import torch
 
+from hybrid_v2x_rl.agents.causal_teacher import (
+    GUIDED_PILOT_EXPERIMENT,
+    TeacherGuidedTracePPOCollector,
+    optical_guidance_weight,
+)
 from hybrid_v2x_rl.agents.checkpointing import (
     TrainingCheckpointSummary,
     TrainingCounters,
@@ -210,6 +215,7 @@ def run_joint_density_training(
     rollout_packets: int | None = None,
     max_frames_per_trace: int | None = None,
     max_iterations: int | None = None,
+    teacher_guidance: bool = False,
     _record_constraint_diagnostics: bool = True,
 ) -> MultiIterationTrainingResult:
     """Train until the configured budget, or a declared invocation limit, is reached.
@@ -236,6 +242,17 @@ def run_joint_density_training(
         raise JointDensityTrainingError("max_iterations must be positive or None")
     if type(_record_constraint_diagnostics) is not bool:
         raise JointDensityTrainingError("_record_constraint_diagnostics must be boolean")
+    if type(teacher_guidance) is not bool:
+        raise JointDensityTrainingError("teacher_guidance must be boolean")
+    if teacher_guidance and (
+        config.project.experiment != GUIDED_PILOT_EXPERIMENT
+        or config.training.total_transitions_per_seed != 300_000
+        or config.vlc.execution_profile != "primary-serial-v1"
+        or resume_checkpoint is not None
+    ):
+        raise JointDensityTrainingError(
+            "guided pilot requires its distinct 300k configuration and a fresh start"
+        )
     grouped = _sources_by_density(config, sources)
     destination = _prepare_run_root(
         output_root,
@@ -283,6 +300,7 @@ def run_joint_density_training(
             rollout_target=iteration_target,
             max_frames_per_trace=max_frames_per_trace,
             curriculum=stage,
+            teacher_guidance=teacher_guidance,
             record_constraint_diagnostics=_record_constraint_diagnostics,
         )
         if outcome is None:
@@ -487,10 +505,12 @@ def _execute_iteration(
     rollout_target: int,
     max_frames_per_trace: int | None,
     curriculum: CurriculumPosition,
+    teacher_guidance: bool = False,
     record_constraint_diagnostics: bool,
 ) -> _IterationOutcome | None:
     normalization_state = runtime.normalizer.snapshot()
     parts: list[PreparedRollout] = []
+    teacher_parts: list[torch.Tensor] = []
     segment_reports: list[dict[str, object]] = []
     environment_transitions = 0
     episodes_completed = 0
@@ -547,12 +567,20 @@ def _execute_iteration(
         environment_before_round = environment_transitions
         for density, source, window in selected:
             environment_seed = int(runtime.numpy_generator.integers(0, 2**63))
-            collector = TracePPOCollector(
-                config=config,
-                updater=runtime.updater,
-                action_generator=runtime.action_generator,
-                policy_name=JOINT_DENSITY_POLICY_NAME,
-            )
+            collector: TracePPOCollector
+            if teacher_guidance:
+                collector = TeacherGuidedTracePPOCollector(
+                    config=config,
+                    updater=runtime.updater,
+                    action_generator=runtime.action_generator,
+                )
+            else:
+                collector = TracePPOCollector(
+                    config=config,
+                    updater=runtime.updater,
+                    action_generator=runtime.action_generator,
+                    policy_name=JOINT_DENSITY_POLICY_NAME,
+                )
             rollout = run_policy_rollout_with_state(
                 config,
                 source,
@@ -590,6 +618,13 @@ def _execute_iteration(
                 density_veh_per_lane_km=density,
             )
             parts.append(prepared)
+            if teacher_guidance:
+                if not isinstance(collector, TeacherGuidedTracePPOCollector):
+                    raise JointDensityTrainingError("guided rollout lost its teacher collector")
+                teacher_labels = collector.learning_labels(
+                    frames=frames, batch=prepared.batch
+                )
+                teacher_parts.append(teacher_labels)
             normalization_state = rollout.normalization_state
             accumulated_packets += prepared.rollout_transitions
             environment_transitions += rollout.report.transitions
@@ -599,8 +634,7 @@ def _execute_iteration(
                 + rollout.report.trace_end_truncations
             )
             episodes_completed += completed
-            segment_reports.append(
-                {
+            segment_report: dict[str, object] = {
                     "round": balanced_rounds,
                     "trace_id": source.trace_id,
                     "density_veh_per_lane_km": density,
@@ -620,7 +654,18 @@ def _execute_iteration(
                     "matched_tape_fingerprint": rollout.report.matched_tape_fingerprint,
                     "fingerprint": rollout.report.fingerprint,
                 }
-            )
+            if teacher_guidance:
+                segment_report["teacher_learning_rows"] = prepared.batch.batch_size
+                segment_report["teacher_vlc_fraction"] = float(
+                    teacher_labels.mean().item()
+                )
+                segment_report["teacher_action_agreement"] = float(
+                    (
+                        (prepared.batch.actions == int(PolicyAction.VLC))
+                        == (teacher_labels == 1.0)
+                    ).to(torch.float32).mean().item()
+                )
+            segment_reports.append(segment_report)
         if environment_transitions - environment_before_round != projected_round:
             raise JointDensityTrainingError(
                 "projected and collected environment transition accounting diverged"
@@ -631,6 +676,19 @@ def _execute_iteration(
         balanced_rounds += 1
 
     prepared = merge_prepared_rollouts(tuple(parts))
+    guidance_weight = (
+        optical_guidance_weight(
+            runtime.counters.environment_transitions + environment_transitions
+        )
+        if teacher_guidance
+        else 0.0
+    )
+    if teacher_guidance:
+        labels = torch.cat(teacher_parts)
+        if labels.shape != (prepared.batch.batch_size,):
+            raise JointDensityTrainingError("teacher labels do not match merged PPO rows")
+        for report in segment_reports:
+            report["optical_guidance_weight"] = guidance_weight
     constraint_pressure = (
         build_constraint_pressure_diagnostics(
             actor=runtime.updater.actor,
@@ -646,6 +704,8 @@ def _execute_iteration(
         update_epochs=config.training.update_epochs,
         minibatch_size=config.training.minibatch_size,
         generator=runtime.minibatch_generator,
+        optical_labels=labels if teacher_guidance and guidance_weight > 0.0 else None,
+        optical_guidance_weight=guidance_weight,
     )
     dual_report = runtime.dual_ascent.update(
         densities_veh_per_lane_km=prepared.all_densities,

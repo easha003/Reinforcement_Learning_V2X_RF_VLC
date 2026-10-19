@@ -17,6 +17,7 @@ from hybrid_v2x_rl.agents.masked_categorical import (
 )
 from hybrid_v2x_rl.config.models import NetworkArchitectureConfig, TrainingConfig
 from hybrid_v2x_rl.core.errors import HybridV2XError
+from hybrid_v2x_rl.core.policy_actions import PolicyAction
 
 
 class PPOError(HybridV2XError):
@@ -405,6 +406,42 @@ def ppo_loss_terms(
     )
 
 
+def optical_admission_guidance_loss(
+    *,
+    logits: torch.Tensor,
+    action_masks: torch.Tensor,
+    labels: torch.Tensor,
+) -> torch.Tensor:
+    """Train VLC-only versus any backup without forcing a specific backup action."""
+
+    if (
+        logits.ndim != 2
+        or logits.shape[1] != len(PolicyAction)
+        or action_masks.shape != logits.shape
+        or action_masks.dtype != torch.bool
+        or labels.shape != (logits.shape[0],)
+        or labels.dtype != logits.dtype
+        or labels.device != logits.device
+        or action_masks.device != logits.device
+        or labels.requires_grad
+        or not bool(torch.isfinite(logits).all().item())
+        or not bool(torch.isfinite(labels).all().item())
+        or not bool(((labels == 0.0) | (labels == 1.0)).all().item())
+    ):
+        raise PPOError("optical teacher guidance tensors are invalid")
+    backup_masks = action_masks[:, 1:]
+    eligible = action_masks[:, int(PolicyAction.VLC)] & backup_masks.any(dim=1)
+    if not bool(eligible.any().item()):
+        return logits.sum() * 0.0
+    selected_logits = logits[eligible]
+    selected_backups = backup_masks[eligible]
+    backup_logsumexp = torch.logsumexp(
+        selected_logits[:, 1:].masked_fill(~selected_backups, -torch.inf), dim=1
+    )
+    binary_logits = selected_logits[:, int(PolicyAction.VLC)] - backup_logsumexp
+    return nn.functional.binary_cross_entropy_with_logits(binary_logits, labels[eligible])
+
+
 class PPOUpdater:
     """Own three Adam optimizers and apply one validated PPO minibatch step."""
 
@@ -499,8 +536,19 @@ class PPOUpdater:
             entropy_coefficient=self.entropy_coefficient,
         )
 
-    def update(self, batch: PPOBatch) -> PPOUpdateMetrics:
+    def update(
+        self,
+        batch: PPOBatch,
+        *,
+        optical_labels: torch.Tensor | None = None,
+        optical_guidance_weight: float = 0.0,
+    ) -> PPOUpdateMetrics:
         """Apply one actor, reward-critic, and cost-critic optimizer step."""
+
+        if not math.isfinite(optical_guidance_weight) or optical_guidance_weight < 0.0:
+            raise PPOError("optical guidance weight must be finite and nonnegative")
+        if (optical_labels is None) != (optical_guidance_weight == 0.0):
+            raise PPOError("optical labels and positive guidance weight must be supplied together")
 
         self.actor.train()
         self.reward_critic.train()
@@ -510,7 +558,14 @@ class PPOUpdater:
         self.cost_critic_optimizer.zero_grad(set_to_none=True)
 
         losses = self.compute_losses(batch)
-        losses.actor_loss.backward()  # type: ignore[no-untyped-call]
+        actor_loss = losses.actor_loss
+        if optical_labels is not None:
+            actor_loss = actor_loss + optical_guidance_weight * optical_admission_guidance_loss(
+                logits=self.actor(batch.actor_observations),
+                action_masks=batch.action_masks,
+                labels=optical_labels,
+            )
+        actor_loss.backward()  # type: ignore[no-untyped-call]
         losses.reward_value_loss.backward()  # type: ignore[no-untyped-call]
         losses.cost_value_loss.backward()  # type: ignore[no-untyped-call]
         _require_finite_gradients("actor", self.actor)
@@ -525,7 +580,7 @@ class PPOUpdater:
         _require_finite_parameters("cost critic", self.cost_critic)
         return PPOUpdateMetrics(
             minibatch_size=batch.batch_size,
-            actor_loss=float(losses.actor_loss.detach().item()),
+            actor_loss=float(actor_loss.detach().item()),
             policy_loss=float(losses.policy_loss.detach().item()),
             reward_value_loss=float(losses.reward_value_loss.detach().item()),
             cost_value_loss=float(losses.cost_value_loss.detach().item()),
@@ -650,5 +705,6 @@ __all__ = [
     "ScalarCritic",
     "clipped_policy_surrogate",
     "mean_squared_value_loss",
+    "optical_admission_guidance_loss",
     "ppo_loss_terms",
 ]

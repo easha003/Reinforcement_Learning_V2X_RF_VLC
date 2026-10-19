@@ -1,0 +1,24 @@
+{
+  "schema": "hybrid-rf-vlc-rl.causal-teacher-pilot.v1",
+  "profile": "primary-serial-v1",
+  "payload_bytes": 300,
+  "deadline_s": 0.01,
+  "densities": [10, 20, 30],
+  "train_replicates": [0, 1, 2],
+  "policy_seed": 1001,
+  "transition_budget_per_policy": 300000,
+  "curriculum": [
+    {"fraction": 0.1, "miss_budget": 0.01},
+    {"fraction": 0.2, "miss_budget": 0.005},
+    {"fraction": 0.7, "miss_budget": 0.003}
+  ],
+  "guidance_initial_weight": 0.05,
+  "guidance_decay_transitions": 150000,
+  "imitation_probability_threshold": 0.5,
+  "smoke_rollout_packets": 2048,
+  "smoke_max_frames_per_trace": 3,
+  "smoke_max_iterations": 1,
+  "monitor_interval_s": 3600,
+  "test_split_authorized": false,
+  "automatic_full_authorized": false
+}

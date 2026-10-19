@@ -26,7 +26,7 @@ from hybrid_v2x_rl.agents.causal_teacher import (
 from hybrid_v2x_rl.agents.dual_ascent import PerDensityDualAscent
 from hybrid_v2x_rl.agents.optimistic_vlc_ppo import load_profile
 from hybrid_v2x_rl.agents.ppo import PPOUpdater
-from hybrid_v2x_rl.agents.trace_training import prepare_rollout
+from hybrid_v2x_rl.agents.trace_training import optimize_ppo, prepare_rollout
 from hybrid_v2x_rl.artifacts.store import ArtifactStore
 from hybrid_v2x_rl.config import config_hash
 from hybrid_v2x_rl.core.policy_actions import PolicyAction
@@ -281,6 +281,12 @@ def test_guided_ppo_collector_keeps_truth_out_of_actor_batch(tmp_path):
         prepared.batch.critic_observations[:, :37],
         prepared.batch.actor_observations,
     )
+    updates = optimize_ppo(
+        updater=updater, batch=prepared.batch, update_epochs=1,
+        minibatch_size=8, generator=torch.Generator().manual_seed(1002),
+        optical_labels=targets, optical_guidance_weight=0.05,
+    )
+    assert updates and all(np.isfinite(update.actor_loss) for update in updates)
     altered = prepared.batch.actor_observations.clone()
     altered[0, 0] += 1.0
     with pytest.raises(ValueError, match="do not align"):

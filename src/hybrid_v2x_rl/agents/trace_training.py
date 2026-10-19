@@ -864,13 +864,32 @@ def optimize_ppo(
     update_epochs: int,
     minibatch_size: int,
     generator: torch.Generator,
+    optical_labels: torch.Tensor | None = None,
+    optical_guidance_weight: float = 0.0,
 ) -> tuple[PPOUpdateMetrics, ...]:
+    if (optical_labels is None) != (optical_guidance_weight == 0.0):
+        raise TraceTrainingError("optical labels and guidance weight must be supplied together")
+    if optical_labels is not None and (
+        optical_labels.shape != (batch.batch_size,)
+        or optical_labels.dtype != batch.actor_observations.dtype
+        or optical_labels.device != batch.actor_observations.device
+        or optical_labels.requires_grad
+    ):
+        raise TraceTrainingError("optical teacher labels do not align with PPO learning rows")
     updates: list[PPOUpdateMetrics] = []
     for _ in range(update_epochs):
         permutation = torch.randperm(batch.batch_size, generator=generator)
         for start in range(0, batch.batch_size, minibatch_size):
             indices = permutation[start : start + minibatch_size]
-            updates.append(updater.update(_index_batch(batch, indices)))
+            minibatch = _index_batch(batch, indices)
+            if optical_labels is None:
+                updates.append(updater.update(minibatch))
+            else:
+                updates.append(updater.update(
+                    minibatch,
+                    optical_labels=optical_labels[indices],
+                    optical_guidance_weight=optical_guidance_weight,
+                ))
     if not updates:
         raise TraceTrainingError("smoke optimization produced no PPO updates")
     return tuple(updates)

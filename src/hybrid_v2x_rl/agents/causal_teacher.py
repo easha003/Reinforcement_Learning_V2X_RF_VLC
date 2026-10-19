@@ -40,6 +40,9 @@ from hybrid_v2x_rl.mean_field.policy_interface import (
 
 OPTICAL_TEACHER_THRESHOLD: Final = 1e-4
 IMITATION_PROBABILITY_THRESHOLD: Final = 0.5
+GUIDED_PILOT_EXPERIMENT: Final = "causal-teacher-guided-pilot-v1"
+GUIDANCE_INITIAL_WEIGHT: Final = 0.05
+GUIDANCE_DECAY_TRANSITIONS: Final = 150_000
 TRAIN_TRACE_IDS: Final = frozenset(
     f"synthetic-d{density}-train-{replica:03d}"
     for density in (10, 20, 30)
@@ -54,6 +57,19 @@ def _sha256(value: str) -> bool:
 
 def _module_sha256() -> str:
     return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+def optical_guidance_weight(completed_environment_transitions: int) -> float:
+    """Linearly decay teacher pressure to zero halfway through the fixed pilot."""
+
+    if (
+        not isinstance(completed_environment_transitions, int)
+        or isinstance(completed_environment_transitions, bool)
+        or completed_environment_transitions < 0
+    ):
+        raise ValueError("completed environment transitions must be nonnegative")
+    remaining = max(0.0, 1.0 - completed_environment_transitions / GUIDANCE_DECAY_TRANSITIONS)
+    return GUIDANCE_INITIAL_WEIGHT * remaining
 
 
 def training_optical_labels(
@@ -438,6 +454,9 @@ class OpticalImitationPolicy:
 __all__ = [
     "IMITATION_PROBABILITY_THRESHOLD",
     "IMITATION_ARTIFACT_SCHEMA",
+    "GUIDANCE_DECAY_TRANSITIONS",
+    "GUIDANCE_INITIAL_WEIGHT",
+    "GUIDED_PILOT_EXPERIMENT",
     "OPTICAL_TEACHER_THRESHOLD",
     "TRAIN_TRACE_IDS",
     "OpticalImitationNetwork",
@@ -448,6 +467,7 @@ __all__ = [
     "collect_fixed_dup4_teacher_samples",
     "fit_optical_imitation",
     "imitation_artifact_payload",
+    "optical_guidance_weight",
     "restore_imitation_artifact",
     "training_optical_labels",
 ]

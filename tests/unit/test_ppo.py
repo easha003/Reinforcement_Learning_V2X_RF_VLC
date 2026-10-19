@@ -22,6 +22,7 @@ from hybrid_v2x_rl.agents.ppo import (
     ScalarCritic,
     clipped_policy_surrogate,
     mean_squared_value_loss,
+    optical_admission_guidance_loss,
     ppo_loss_terms,
 )
 from hybrid_v2x_rl.config import load_headline_config
@@ -237,6 +238,61 @@ def test_one_update_changes_actor_and_both_critics() -> None:
     assert metrics.clip_fraction == pytest.approx(0.0)
     assert metrics.minibatch_size == batch.batch_size
     assert all(math.isfinite(value) for value in astuple(metrics))
+
+
+def test_optical_guidance_is_binary_over_vlc_versus_all_backups() -> None:
+    masks = torch.ones((2, ACTION_COUNT), dtype=torch.bool)
+    labels = torch.tensor([1.0, 0.0])
+    logits = torch.zeros((2, ACTION_COUNT), requires_grad=True)
+    original = optical_admission_guidance_loss(logits=logits, action_masks=masks, labels=labels)
+    improved = logits.detach().clone()
+    improved[0, 0] = 4.0
+    improved[1, 0] = -4.0
+    assert optical_admission_guidance_loss(
+        logits=improved, action_masks=masks, labels=labels
+    ) < original
+    original.backward()
+    assert logits.grad is not None
+    assert logits.grad[0, 0] < 0
+    assert logits.grad[1, 0] > 0
+    assert torch.any(logits.grad[:, 1:] != 0)
+    masks[:, 0] = False
+    assert optical_admission_guidance_loss(
+        logits=improved, action_masks=masks, labels=labels
+    ) == pytest.approx(0.0)
+
+
+def test_guided_update_adds_actor_loss_without_changing_critic_targets() -> None:
+    batch = _batch()
+
+    def make_updater() -> PPOUpdater:
+        with torch.random.fork_rng():
+            torch.manual_seed(211)
+            return PPOUpdater(
+                actor=SharedCategoricalActor(observation_width=3, hidden_units=(8, 8)),
+                reward_critic=ScalarCritic(observation_width=5, hidden_units=(8, 8)),
+                cost_critic=ScalarCritic(observation_width=5, hidden_units=(8, 8)),
+                learning_rate=1e-3, clip_ratio=0.2, entropy_coefficient=0.01,
+            )
+
+    unguided = make_updater()
+    guided = make_updater()
+    ordinary_metrics = unguided.update(batch)
+    guided_metrics = guided.update(
+        batch, optical_labels=torch.tensor([0.0, 1.0] * 4),
+        optical_guidance_weight=0.05,
+    )
+    assert guided_metrics.actor_loss > ordinary_metrics.actor_loss
+    assert guided_metrics.reward_value_loss == pytest.approx(ordinary_metrics.reward_value_loss)
+    assert guided_metrics.cost_value_loss == pytest.approx(ordinary_metrics.cost_value_loss)
+    assert all(
+        torch.equal(left, right)
+        for left, right in zip(
+            unguided.reward_critic.parameters(), guided.reward_critic.parameters(), strict=True
+        )
+    )
+    with pytest.raises(PPOError, match="supplied together"):
+        guided.update(batch, optical_labels=torch.zeros(batch.batch_size))
 
 
 def test_updater_from_config_binds_headline_hyperparameters_and_widths() -> None:

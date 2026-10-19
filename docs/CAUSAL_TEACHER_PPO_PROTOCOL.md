@@ -92,6 +92,17 @@ Do not describe previously examined validation windows as fresh evidence.
    weight/schedule and exploratory constraint curriculum before either PPO
    run. Do not reuse the roof checkpoint. Log hourly while heavy CPU training
    runs; no 30-second polling.
+
+   Frozen guidance schedule: binary VLC-vs-backup auxiliary loss weight starts
+   at `0.05`, declines linearly with completed environment transitions, and is
+   zero from transition `150,000` onward. Evaluate the weight at the **end** of
+   each collected PPO batch, so a batch crossing that boundary receives zero
+   guidance. No teacher label changes the action
+   mask or substitutes an action. Use the same exploratory miss curriculum in
+   the matched unguided control: `0.01` for the first 10%, `0.005` for the next
+   20%, and `0.003` for the final 70% of each 300,000-transition budget. These
+   are learning budgets, not the `1e-4` scientific target. The machine-readable
+   declaration is `configs/training/causal_teacher_pilot.json`.
 4. **T3 — development screen.** Evaluate frozen checkpoints, the calibrated
    `optical-history-mlp-calibrated-t2-DUP-4` controller, fixed DUP-4,
    imitation-only, and unguided PPO on matched development frames. Match

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from hybrid_v2x_rl.agents.causal_teacher import GUIDED_PILOT_EXPERIMENT, optical_guidance_weight
 from hybrid_v2x_rl.agents.checkpointing import restore_training_checkpoint
 from hybrid_v2x_rl.agents.constraint_diagnostics import (
     CONSTRAINT_PRESSURE_DIAGNOSTICS_SCHEMA,
@@ -19,6 +20,7 @@ from hybrid_v2x_rl.agents.multi_training import (
     curriculum_position,
     run_joint_density_training,
 )
+from hybrid_v2x_rl.agents.optimistic_vlc_ppo import load_profile
 from hybrid_v2x_rl.agents.trace_windows import TRACE_WINDOW_SCHEDULE_SCHEMA
 from hybrid_v2x_rl.artifacts.store import ArtifactStore
 from hybrid_v2x_rl.config.hashing import config_hash
@@ -168,6 +170,8 @@ def test_resume_matches_uninterrupted_training_and_advances_curriculum(
         MULTI_TRAINING_ITERATION_SCHEMA,
     ]
     assert [report["curriculum"]["index"] for report in reports] == [0, 1]
+
+
     assert [report["curriculum"]["miss_budget"] for report in reports] == [
         0.01,
         0.001,
@@ -205,6 +209,63 @@ def test_resume_matches_uninterrupted_training_and_advances_curriculum(
     )
     assert uninterrupted_state.counters == resumed_state.counters
     _assert_restored_learners_equal(uninterrupted_state, resumed_state)
+
+
+def test_guided_primary_pilot_one_balanced_round_and_resume_boundary(tmp_path: Path) -> None:
+    base = load_profile(PROJECT_ROOT, profile="primary-serial-v1")
+    config = base.model_copy(update={
+        "project": base.project.model_copy(update={"experiment": GUIDED_PILOT_EXPERIMENT}),
+        "training": base.training.model_copy(update={
+            "total_transitions_per_seed": 300_000,
+            "update_epochs": 1,
+            "minibatch_size": 8,
+        }),
+    })
+    sources = tuple(_source(tmp_path, config, density=value) for value in (10, 20, 30))
+    result = run_joint_density_training(
+        config, sources, output_root=tmp_path / "guided-primary",
+        rollout_packets=7, max_frames_per_trace=3, max_iterations=1,
+        teacher_guidance=True, _record_constraint_diagnostics=False,
+    )
+    assert result.latest_checkpoint.counters.environment_transitions > 0
+    report = json.loads(result.iteration_report_paths[0].read_text())
+    assert len(report["segments"]) >= 3
+    assert len(report["segments"]) % 3 == 0
+    expected_weight = optical_guidance_weight(
+        report["cumulative_counters"]["environment_transitions"]
+    )
+    assert all(segment["optical_guidance_weight"] == pytest.approx(expected_weight)
+               for segment in report["segments"])
+    assert all(segment["teacher_learning_rows"] > 0 for segment in report["segments"])
+    assert all(0.0 <= segment["teacher_action_agreement"] <= 1.0
+               for segment in report["segments"])
+    unguided_config = config.model_copy(update={
+        "project": config.project.model_copy(update={
+            "experiment": "causal-teacher-unguided-pilot-v1"
+        })
+    })
+    control_sources = tuple(
+        _source(tmp_path / "control-traces", unguided_config, density=value)
+        for value in (10, 20, 30)
+    )
+    unguided = run_joint_density_training(
+        unguided_config, control_sources, output_root=tmp_path / "unguided-primary",
+        rollout_packets=7, max_frames_per_trace=3, max_iterations=1,
+        _record_constraint_diagnostics=False,
+    )
+    control = json.loads(unguided.iteration_report_paths[0].read_text())
+    assert [segment["matched_tape_fingerprint"] for segment in report["segments"]] == [
+        segment["matched_tape_fingerprint"] for segment in control["segments"]
+    ]
+    assert all("teacher_learning_rows" not in segment for segment in control["segments"])
+    with pytest.raises(JointDensityTrainingError, match="fresh start"):
+        run_joint_density_training(
+            config, sources, output_root=result.output_root,
+            resume_checkpoint=result.latest_checkpoint.path,
+            expected_checkpoint_sha256=result.latest_checkpoint.sha256,
+            rollout_packets=7, max_frames_per_trace=3, max_iterations=1,
+            teacher_guidance=True,
+        )
 
 
 def test_constraint_diagnostics_do_not_change_checkpoint_or_metrics(
