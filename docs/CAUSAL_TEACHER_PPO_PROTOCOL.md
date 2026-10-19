@@ -53,7 +53,10 @@ reference. Neither is silently replaced by an exploratory PPO curriculum.
   so PPO may select RF-1..4 and DUP-1..4. Record teacher agreement and each
   action's frequency. A separate imitation-only student provides the direct
   transfer baseline; its own sequential rollout supplies its delayed feedback.
-  Initial imitation examples may come from fixed-DUP-4 training trajectories;
+  Estimate its observation normalizer only on training traces, freeze it,
+  **then** collect initial imitation examples under fixed-DUP-4 training
+  trajectories. Do not fit one offline model to a mixture of differently
+  normalized online rows. The same frozen normalizer is used at evaluation.
   guided PPO must query the teacher on its **own** training trajectories so
   feedback histories are not borrowed from another policy.
 
@@ -136,6 +139,18 @@ training seeds with honest uncertainty and no test-driven tuning.
 If no checkpoint satisfies T3 or T4, archive the negative result and stop the
 full-run path. Do not add data, alter the gate, or extend the transition budget
 because the first attempt was unfavorable.
+
+## Implementation checkpoint
+
+T1 is complete. `src/hybrid_v2x_rl/agents/causal_teacher.py` provides the
+train-only label collector, on-policy PPO label alignment, deterministic
+imitation-only comparator, frozen-normalization collection guard, and a
+provenance-checked model artifact payload. A real four-frame training rollout
+and a separate imitation rollout passed. The focused training/checkpoint/
+normalization and causal-gate suite passed **152 tests**, with Ruff and strict
+Mypy clean. No pilot PPO run or fresh confirmation trace was started. T2 still
+requires a separately configured auxiliary PPO loss and frozen training
+schedule; merely collecting labels does not constitute guided PPO.
 
 ## Paper boundary
 
