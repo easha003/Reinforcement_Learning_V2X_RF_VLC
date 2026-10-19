@@ -101,8 +101,9 @@ they are not reused by the corrected campaign.
 
 ## Preparation closure and full-run launch — 2026-10-17
 
-All six tasks through **launch** are complete. Training itself is still running;
-this does not close Phase 8, establish convergence, or establish feasibility.
+All six tasks through **launch** are complete. Training was subsequently paused
+at the user's request (see below); this does not close Phase 8, establish
+convergence, or establish feasibility.
 
 - Code commits: `71f90d4` (integration), `fa491a7` (window-order correction),
   published on `auxiliary-vlc-offload`; the previous PPO run is untouched.
@@ -153,3 +154,26 @@ this does not close Phase 8, establish convergence, or establish feasibility.
   checks repeat every 3,600 seconds; chat notifications are not provided by this
   supervisor. Do not restart, change source/configuration, or reuse its output
   directory while the run remains active.
+
+### User-requested pause — 2026-10-17 13:51 EDT
+
+The user explicitly requested a pause. Worker `96899` and supervisor `96898`
+were suspended with `SIGSTOP` and both verified in stopped (`T`) state. The
+run's `caffeinate` helper was terminated to release idle-sleep inhibition.
+No checkpoint or training artifact was deleted, and no algorithm/configuration
+was changed.
+
+Latest durable checkpoint: iteration **7**, **277,867 / 10,000,000** environment
+transitions (**2.77867%**),
+`checkpoints/checkpoint-iteration-000007.pt` under the full-run directory.
+SHA-256: `54d9ee2df1b2da3d4627dc13ebc7514cf746e691cee71524842614adbc00cea7`.
+The current unfinished iteration remains in process memory, separate from that
+durable checkpoint. Process metadata in `artifacts/logs/optimistic-vlc-job/state.json`
+now records `paused: true` and `running: false`.
+
+Do not resume without a user request. If these same processes still exist,
+verify their identities, clear the paused metadata, and continue both with
+`SIGCONT`; reinstate idle-sleep protection if appropriate. If the processes
+have been lost (for example after a reboot), use a separately validated
+checkpoint-resume invocation. Do not invoke this workflow's fresh `full` or
+`launch` commands on the existing run directory.
