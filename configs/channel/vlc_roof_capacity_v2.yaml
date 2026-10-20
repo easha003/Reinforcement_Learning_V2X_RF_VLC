@@ -1,0 +1,10 @@
+# Same roof propagation, 4.8-ms bundle, cost, and finite banks as v1.
+# Only selected optical requests receive maximum-cardinality two-slot service.
+project:
+  experiment: "roof-vlc-capacity-v2-300B-10ms"
+  description: "Causal capacity-aware assignment with unchanged roof hardware"
+vlc:
+  execution_profile: "roof-eight-capacity-v2"
+cost:
+  rf_activation: 1.0
+  vlc_activation: 9.0

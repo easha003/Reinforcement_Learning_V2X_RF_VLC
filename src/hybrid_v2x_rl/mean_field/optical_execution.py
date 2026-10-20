@@ -24,12 +24,17 @@ from hybrid_v2x_rl.geometry.spatial_index import SpatialIndex
 from hybrid_v2x_rl.geometry.vehicle_occlusion import OccludingVehicle
 from hybrid_v2x_rl.mean_field.action_ledger import FrameActionLedger
 from hybrid_v2x_rl.mean_field.frames import PopulationFrame
+from hybrid_v2x_rl.mean_field.optical_capacity import (
+    OpticalRequest,
+    assign_two_slots,
+    maximum_capacity_served,
+)
 
 
 def bundle_airtime_s(profile: str) -> float:
     if profile == "primary-serial-v1":
         return 0.0024
-    if profile == "roof-eight-serial-v1":
+    if profile in ("roof-eight-serial-v1", "roof-eight-capacity-v2"):
         return 0.0048
     raise ValueError("unknown optical execution profile")
 
@@ -145,6 +150,33 @@ def serve_optical_packets(
     if ordered:
         offset = frame.index % len(ordered)
         ordered = ordered[offset:] + ordered[:offset]
+    capacity_slots: dict[str, int] | None = None
+    if profile == "roof-eight-capacity-v2":
+        if slot_count != 2:
+            raise ValueError("roof capacity v2 requires exactly two 4.8-ms slots")
+        requests = [
+            OpticalRequest(key, pairs[key].transmitter.vehicle_id,
+                           pairs[key].receiver.vehicle_id)
+            for key in ordered if key in selected
+        ]
+        quick_slots: dict[str, int] = {}
+        quick_tx_busy: set[tuple[str, int]] = set()
+        quick_rx_busy: set[tuple[str, int]] = set()
+        for request in requests:
+            slot = next((s for s in range(2)
+                         if (request.transmitter_id, s) not in quick_tx_busy
+                         and (request.receiver_id, s) not in quick_rx_busy), None)
+            if slot is not None:
+                quick_slots[request.pair_id] = slot
+                quick_tx_busy.add((request.transmitter_id, slot))
+                quick_rx_busy.add((request.receiver_id, slot))
+        if len(quick_slots) == len(requests):
+            capacity_slots = quick_slots
+        else:
+            admitted = maximum_capacity_served(requests, slots=2)
+            capacity_slots = assign_two_slots(
+                [request for request in requests if request.pair_id in admitted]
+            )
     tx_busy: set[tuple[str, int]] = set()
     rx_busy: set[tuple[str, int]] = set()
     served: dict[str, VLCChannelResult] = {}
@@ -156,8 +188,9 @@ def serve_optical_packets(
             continue
         pair = pairs[key]
         tx, rx = pair.transmitter.vehicle_id, pair.receiver.vehicle_id
-        free = next((s for s in range(slot_count)
-                     if (tx, s) not in tx_busy and (rx, s) not in rx_busy), None)
+        free = (capacity_slots.get(key) if capacity_slots is not None
+                else next((s for s in range(slot_count)
+                           if (tx, s) not in tx_busy and (rx, s) not in rx_busy), None))
         if free is None:
             denied.append(key)
             completion[key] = deadline_s
@@ -166,6 +199,8 @@ def serve_optical_packets(
                                   total_failure_probability=1.0, success=False,
                                   failure_cause=FailureCause.DECODING_LATE)
         else:
+            if (tx, free) in tx_busy or (rx, free) in rx_busy:
+                raise ValueError("capacity v2 assigned the same endpoint slot twice")
             tx_busy.add((tx, free))
             rx_busy.add((rx, free))
             slots[key] = free

@@ -1,0 +1,15 @@
+{
+  "schema": "hybrid-rf-vlc-rl.roof-vlc-capacity-audit.v1",
+  "scope": "development-only optical endpoint capacity; no policy training or test use",
+  "profile": "roof-eight-serial-v1",
+  "density_values": [10, 20, 30],
+  "validation_replicate": 0,
+  "window_starts": [0, 4492, 8984],
+  "frames_per_window": 16,
+  "deadline_s": 0.01,
+  "bundle_airtime_s": 0.0048,
+  "slots_per_endpoint": 2,
+  "old_all_optical_greedy_denials": {"10": 136, "20": 289, "30": 577},
+  "test_split_authorized": false,
+  "ppo_training_authorized": false
+}

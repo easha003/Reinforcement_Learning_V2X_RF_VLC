@@ -1,0 +1,16 @@
+{
+  "schema": "hybrid-rf-vlc-rl.roof-capacity-v2-preflight.v1",
+  "scope": "matched development-only v2 versus archived v1 and primary",
+  "profile": "roof-eight-capacity-v2",
+  "densities": [10, 20, 30],
+  "validation_replicate": 0,
+  "window_starts": [0, 4492, 8984],
+  "frames_per_window": 16,
+  "policy_seed": 1001,
+  "policies": ["fixed-dup4", "causal-offload", "oracle-offload"],
+  "archived_preflight_sha256": "533b43ead46fb3be02d55faa72bdf3c99ab4a913c85fa157559309bc2a04621d",
+  "archived_roof_estimator_sha256": "ddff83217b543fae7e2e051aa6131c7d222bc8ba7200cd2e196ad290c588968e",
+  "expected_v2_fixed_denials": {"10": 53, "20": 164, "30": 371},
+  "test_split_authorized": false,
+  "ppo_training_authorized": false
+}

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from hybrid_v2x_rl.agents.roof_capacity_v2 import load_capacity_profile
 from hybrid_v2x_rl.channels.vlc.auxiliary import evaluate_ray, obstruction, sector_mount
 from hybrid_v2x_rl.channels.vlc.model import VLCChannelResult
 from hybrid_v2x_rl.config import config_hash, load_exploratory_ppo_config
@@ -109,6 +110,54 @@ def test_rf_only_requests_do_not_consume_optical_slots() -> None:
                               profile="roof-eight-serial-v1", deadline_s=0.01)
 
 
+def test_capacity_v2_repairs_a_greedy_denial_without_changing_deadline() -> None:
+    names = ("A", "B", "x", "y", "z")
+    vehicles = {name: vehicle(name, index * 10.0) for index, name in enumerate(names)}
+    links = (("a", "A", "x"), ("b", "B", "z"),
+             ("c", "B", "y"), ("d", "A", "y"))
+    f = PopulationFrame(
+        FrameTraceSource(Path(TRACE), TRACE, "train", 10, 0), 0, 0.0,
+        tuple(vehicles.values()),
+        tuple(PopulationPair(key, 0, vehicles[tx], vehicles[rx], PairLifecycle(born=True))
+              for key, tx, rx in links),
+    )
+    ledger = FrameActionLedger.from_frame(
+        f, dict.fromkeys(f.active_pair_ids, PolicyAction.DUP_4),
+        resource_map=ActionResourceMap("1.0.0", 1.0, 9.0),
+    )
+    harmless = dict.fromkeys(f.active_pair_ids, result(0))
+    risky = dict.fromkeys(f.active_pair_ids, result(1))
+    old = serve_optical_packets(f, ledger, harmless,
+                                profile="roof-eight-serial-v1", deadline_s=0.01)
+    new = serve_optical_packets(f, ledger, harmless,
+                                profile="roof-eight-capacity-v2", deadline_s=0.01)
+    new_risky = serve_optical_packets(f, ledger, risky,
+                                      profile="roof-eight-capacity-v2", deadline_s=0.01)
+    assert len(old.denied_pair_ids) == 1
+    assert new.denied_pair_ids == ()
+    assert new.slots == new_risky.slots
+    assert all(completion <= 0.01 for completion in new.completion_s.values())
+    for tx_or_rx in (1, 2):
+        for endpoint in names:
+            assigned = [new.slots[key] for key, tx, rx in links
+                        if (tx if tx_or_rx == 1 else rx) == endpoint]
+            assert len(assigned) == len(set(assigned))
+
+
+def test_capacity_v2_keeps_genuine_endpoint_overload_finite() -> None:
+    f = frame()
+    ledger = FrameActionLedger.from_frame(
+        f, dict.fromkeys(f.active_pair_ids, PolicyAction.VLC),
+        resource_map=ActionResourceMap("1.0.0", 1.0, 9.0),
+    )
+    service = serve_optical_packets(
+        f, ledger, dict.fromkeys(f.active_pair_ids, result()),
+        profile="roof-eight-capacity-v2", deadline_s=0.01,
+    )
+    assert len(service.slots) == 2
+    assert len(service.denied_pair_ids) == 1
+
+
 @pytest.mark.parametrize("angle", [0, 12, 45, 89, 135, 180, 225, 270, 340])
 def test_fast_roof_selection_matches_exhaustive_av_rays(angle: int) -> None:
     base = build_vlc_channel(load_exploratory_ppo_config(ROOT))
@@ -119,6 +168,10 @@ def test_fast_roof_selection_matches_exhaustive_av_rays(angle: int) -> None:
     actual = bundle_result(primary, profile="roof-eight-serial-v1", base=base,
                            transmitter=tx, receiver=rx, spatial=SpatialIndex.build(vehicles),
                            buildings=(), draw=0.5)
+    capacity_v2 = bundle_result(primary, profile="roof-eight-capacity-v2", base=base,
+                                transmitter=tx, receiver=rx,
+                                spatial=SpatialIndex.build(vehicles),
+                                buildings=(), draw=0.5)
     expected = 1.0
     for yaw in range(0, 360, 45):
         for rx_yaw in (0, 90, 180, 270):
@@ -126,6 +179,7 @@ def test_fast_roof_selection_matches_exhaustive_av_rays(angle: int) -> None:
             blocked = obstruction(a, b, vehicles=vehicles, buildings=(), endpoint_ids=("tx", "rx"))
             expected = min(expected, evaluate_ray(a, b, base=base, blocked=blocked).miss)
     assert actual.total_failure_probability == pytest.approx(expected, rel=1e-12, abs=1e-15)
+    assert capacity_v2 == actual
 
 
 def test_building_cannot_be_rescued_by_roof_profile() -> None:
@@ -148,5 +202,10 @@ def test_profile_timing_cost_validation_and_hash_isolation() -> None:
     new = new.model_copy(update={"cost": new.cost.model_copy(update={"vlc_activation": 9.0})})
     validate_optical_execution(new)
     assert bundle_airtime_s("primary-serial-v1") == 0.0024
+    capacity = load_capacity_profile(ROOT)
+    assert capacity.vlc.execution_profile == "roof-eight-capacity-v2"
+    assert capacity.service.deadline_s == 0.01
+    assert bundle_airtime_s("roof-eight-capacity-v2") == 0.0048
+    assert config_hash(capacity) != config_hash(new)
     with pytest.raises(ValueError):
         bundle_airtime_s("invented")

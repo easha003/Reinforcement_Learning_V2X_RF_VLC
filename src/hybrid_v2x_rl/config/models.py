@@ -323,7 +323,9 @@ class VLCConfig(ConfigModel):
     complete_blockage_main: bool = True
     residual_optical_floor_enabled: bool = False
     # None exactly preserves historical channel and packet-service semantics.
-    execution_profile: Literal["primary-serial-v1", "roof-eight-serial-v1"] | None = None
+    execution_profile: Literal[
+        "primary-serial-v1", "roof-eight-serial-v1", "roof-eight-capacity-v2"
+    ] | None = None
     timing: PhyTimingConfig
 
     @model_validator(mode="after")
