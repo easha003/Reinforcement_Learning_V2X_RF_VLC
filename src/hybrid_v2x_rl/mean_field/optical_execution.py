@@ -26,13 +26,14 @@ from hybrid_v2x_rl.mean_field.action_ledger import FrameActionLedger
 from hybrid_v2x_rl.mean_field.frames import PopulationFrame
 from hybrid_v2x_rl.mean_field.optical_capacity import (
     OpticalRequest,
+    assign_slots,
     assign_two_slots,
     maximum_capacity_served,
 )
 
 
 def bundle_airtime_s(profile: str) -> float:
-    if profile == "primary-serial-v1":
+    if profile in ("primary-serial-v1", "roof-eight-parallel-v3"):
         return 0.0024
     if profile in ("roof-eight-serial-v1", "roof-eight-capacity-v2"):
         return 0.0048
@@ -151,9 +152,10 @@ def serve_optical_packets(
         offset = frame.index % len(ordered)
         ordered = ordered[offset:] + ordered[:offset]
     capacity_slots: dict[str, int] | None = None
-    if profile == "roof-eight-capacity-v2":
-        if slot_count != 2:
-            raise ValueError("roof capacity v2 requires exactly two 4.8-ms slots")
+    if profile in ("roof-eight-capacity-v2", "roof-eight-parallel-v3"):
+        expected_slots = 2 if profile == "roof-eight-capacity-v2" else 4
+        if slot_count != expected_slots:
+            raise ValueError("roof capacity profile has an unexpected slot count")
         requests = [
             OpticalRequest(key, pairs[key].transmitter.vehicle_id,
                            pairs[key].receiver.vehicle_id)
@@ -163,7 +165,7 @@ def serve_optical_packets(
         quick_tx_busy: set[tuple[str, int]] = set()
         quick_rx_busy: set[tuple[str, int]] = set()
         for request in requests:
-            slot = next((s for s in range(2)
+            slot = next((s for s in range(expected_slots)
                          if (request.transmitter_id, s) not in quick_tx_busy
                          and (request.receiver_id, s) not in quick_rx_busy), None)
             if slot is not None:
@@ -173,10 +175,10 @@ def serve_optical_packets(
         if len(quick_slots) == len(requests):
             capacity_slots = quick_slots
         else:
-            admitted = maximum_capacity_served(requests, slots=2)
-            capacity_slots = assign_two_slots(
-                [request for request in requests if request.pair_id in admitted]
-            )
+            admitted = maximum_capacity_served(requests, slots=expected_slots)
+            admitted_requests = [request for request in requests if request.pair_id in admitted]
+            capacity_slots = (assign_two_slots(admitted_requests) if expected_slots == 2
+                              else assign_slots(admitted_requests, slots=expected_slots))
     tx_busy: set[tuple[str, int]] = set()
     rx_busy: set[tuple[str, int]] = set()
     served: dict[str, VLCChannelResult] = {}

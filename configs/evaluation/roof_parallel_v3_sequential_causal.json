@@ -1,0 +1,13 @@
+{
+  "schema": "hybrid-rf-vlc-rl.roof-parallel-v3-sequential-causal.v1",
+  "scope": "development-only policy-owned causal primary versus parallel roof",
+  "densities": [10, 20, 30],
+  "validation_replicate": 0,
+  "window_starts": [0, 4492, 8984],
+  "frames_per_window": 16,
+  "policy_seed": 1001,
+  "roof_preflight_sha256": "1a4860af7f89f2dad2906c6604f792cba27a24602d19771314084f757b15f1b7",
+  "primary_estimator_sha256": "f848fac4d97b7110f5144727e15cf554b92faf4b83026f6566b5e80f03921f87",
+  "test_split_authorized": false,
+  "ppo_training_authorized": false
+}

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from hybrid_v2x_rl.agents.roof_capacity_v2 import load_capacity_profile
+from hybrid_v2x_rl.agents.roof_parallel_v3 import load_parallel_profile
 from hybrid_v2x_rl.channels.vlc.auxiliary import evaluate_ray, obstruction, sector_mount
 from hybrid_v2x_rl.channels.vlc.model import VLCChannelResult
 from hybrid_v2x_rl.config import config_hash, load_exploratory_ppo_config
@@ -158,6 +159,45 @@ def test_capacity_v2_keeps_genuine_endpoint_overload_finite() -> None:
     assert len(service.denied_pair_ids) == 1
 
 
+def test_parallel_v3_has_four_finite_slots_and_no_channel_truth_access() -> None:
+    f = frame()
+    ledger = FrameActionLedger.from_frame(
+        f, dict.fromkeys(f.active_pair_ids, PolicyAction.VLC),
+        resource_map=ActionResourceMap("1.0.0", 1.0, 9.0),
+    )
+    clear = serve_optical_packets(
+        f, ledger, dict.fromkeys(f.active_pair_ids, result(0)),
+        profile="roof-eight-parallel-v3", deadline_s=0.01,
+    )
+    blocked = serve_optical_packets(
+        f, ledger, dict.fromkeys(f.active_pair_ids, result(1)),
+        profile="roof-eight-parallel-v3", deadline_s=0.01,
+    )
+    assert clear.denied_pair_ids == ()
+    assert clear.slots == blocked.slots
+    assert sorted(clear.completion_s.values()) == [0.0024, 0.0048, 0.0072]
+
+
+def test_parallel_v3_still_denies_a_fifth_shared_endpoint_request() -> None:
+    f = frame()
+    common = f.vehicles[0]
+    extra = tuple(vehicle(f"v{i}", 10 + 10 * i) for i in (3, 4))
+    extended = tuple(f.pairs) + tuple(PopulationPair(
+        f"p{i}", 0, common, extra[i - 3], PairLifecycle(born=True),
+    ) for i in (3, 4))
+    f = replace(f, vehicles=(*f.vehicles, *extra), pairs=extended)
+    ledger = FrameActionLedger.from_frame(
+        f, dict.fromkeys(f.active_pair_ids, PolicyAction.DUP_4),
+        resource_map=ActionResourceMap("1.0.0", 1.0, 9.0),
+    )
+    service = serve_optical_packets(
+        f, ledger, dict.fromkeys(f.active_pair_ids, result()),
+        profile="roof-eight-parallel-v3", deadline_s=0.01,
+    )
+    assert len(service.slots) == 4
+    assert len(service.denied_pair_ids) == 1
+
+
 @pytest.mark.parametrize("angle", [0, 12, 45, 89, 135, 180, 225, 270, 340])
 def test_fast_roof_selection_matches_exhaustive_av_rays(angle: int) -> None:
     base = build_vlc_channel(load_exploratory_ppo_config(ROOT))
@@ -180,6 +220,11 @@ def test_fast_roof_selection_matches_exhaustive_av_rays(angle: int) -> None:
             expected = min(expected, evaluate_ray(a, b, base=base, blocked=blocked).miss)
     assert actual.total_failure_probability == pytest.approx(expected, rel=1e-12, abs=1e-15)
     assert capacity_v2 == actual
+    parallel_v3 = bundle_result(primary, profile="roof-eight-parallel-v3", base=base,
+                                transmitter=tx, receiver=rx,
+                                spatial=SpatialIndex.build(vehicles),
+                                buildings=(), draw=0.5)
+    assert parallel_v3 == actual
 
 
 def test_building_cannot_be_rescued_by_roof_profile() -> None:
@@ -207,5 +252,10 @@ def test_profile_timing_cost_validation_and_hash_isolation() -> None:
     assert capacity.service.deadline_s == 0.01
     assert bundle_airtime_s("roof-eight-capacity-v2") == 0.0048
     assert config_hash(capacity) != config_hash(new)
+    parallel = load_parallel_profile(ROOT)
+    assert parallel.vlc.execution_profile == "roof-eight-parallel-v3"
+    assert bundle_airtime_s("roof-eight-parallel-v3") == 0.0024
+    assert parallel.service.deadline_s == 0.01
+    assert config_hash(parallel) != config_hash(capacity)
     with pytest.raises(ValueError):
         bundle_airtime_s("invented")

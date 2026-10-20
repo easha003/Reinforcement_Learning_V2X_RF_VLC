@@ -324,7 +324,8 @@ class VLCConfig(ConfigModel):
     residual_optical_floor_enabled: bool = False
     # None exactly preserves historical channel and packet-service semantics.
     execution_profile: Literal[
-        "primary-serial-v1", "roof-eight-serial-v1", "roof-eight-capacity-v2"
+        "primary-serial-v1", "roof-eight-serial-v1", "roof-eight-capacity-v2",
+        "roof-eight-parallel-v3"
     ] | None = None
     timing: PhyTimingConfig
 

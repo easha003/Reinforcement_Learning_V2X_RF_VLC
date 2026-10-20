@@ -1,0 +1,14 @@
+# Optimistic new hardware: independent primary and roof optical chains send
+# concurrently. Each bundle lasts 2.4 ms, yielding four complete slots per
+# 10-ms frame; both endpoint banks still have finite one-bundle-per-slot service.
+# The roof ray model, 300-byte payload, deadline, and 9-unit optical cost stay
+# unchanged. No interference, synchronization overhead, or power coupling is
+# yet modeled; this is a feasibility candidate, not hardware validation.
+project:
+  experiment: "roof-vlc-parallel-v3-300B-10ms"
+  description: "Optimistic independent parallel primary and roof optical chains"
+vlc:
+  execution_profile: "roof-eight-parallel-v3"
+cost:
+  rf_activation: 1.0
+  vlc_activation: 9.0
