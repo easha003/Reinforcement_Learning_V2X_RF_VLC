@@ -1,0 +1,19 @@
+# Fresh, bounded roof-VLC PPO pilot. This does not resume an older checkpoint.
+project:
+  experiment: "roof-parallel-ppo-300B-10ms-5e-3-v5"
+  description: "Bounded PPO resource-frontier pilot for parallel roof VLC"
+
+service:
+  miss_budget: 0.005
+
+training:
+  constraint_claim: "exploratory_policy_behavior"
+  policy_seeds: [1001]
+  total_transitions_per_seed: 300000
+  curriculum:
+    - fraction: 0.10
+      miss_budget: 0.02
+    - fraction: 0.20
+      miss_budget: 0.01
+    - fraction: 0.70
+      miss_budget: 0.005
