@@ -1,0 +1,18 @@
+{
+  "schema": "hybrid-rf-vlc-rl.roof-causal-observation.v4",
+  "profile": "roof-eight-parallel-v3",
+  "payload_bytes": 300,
+  "deadline_s": 0.01,
+  "densities": [10, 20, 30],
+  "train_replicates": [0, 1, 2],
+  "train_window_starts": [0, 4492, 8984],
+  "train_frames_per_window": 16,
+  "validation_replicate": 0,
+  "validation_window_starts": [0, 4492, 8984],
+  "validation_frames_per_window": 16,
+  "measurement_policy": "fixed-dup4",
+  "policy_seed": 1001,
+  "frozen_v3_preflight_sha256": "1a4860af7f89f2dad2906c6604f792cba27a24602d19771314084f757b15f1b7",
+  "test_split_authorized": false,
+  "ppo_training_authorized": false
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "hybrid-rf-vlc-rl.roof-causal-predictor.v4",
+  "fit_replicates": [0, 1],
+  "selection_replicate": 2,
+  "validation_replicate": 0,
+  "predictors": ["frozen-ridge-context11", "mlp-full-actor"],
+  "mlp_hidden_units": [64, 64],
+  "mlp_seed": 20261020,
+  "mlp_max_epochs": 30,
+  "mlp_batch_size": 2048,
+  "mlp_learning_rate": 0.001,
+  "mlp_weight_decay": 0.0001,
+  "mlp_early_stopping_patience": 6,
+  "offload_fractions": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+  "optical_risk_cutoff": 0.0001,
+  "target_miss_probability": 0.0005,
+  "frozen_ridge_sha256": "ddff83217b543fae7e2e051aa6131c7d222bc8ba7200cd2e196ad290c588968e",
+  "test_split_authorized": false,
+  "ppo_training_authorized": false
+}
