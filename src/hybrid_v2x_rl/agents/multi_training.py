@@ -16,6 +16,7 @@ import numpy as np
 import torch
 
 from hybrid_v2x_rl.agents.causal_teacher import (
+    GUIDED_PAPER_EXPERIMENT,
     GUIDED_PILOT_EXPERIMENT,
     TeacherGuidedTracePPOCollector,
     optical_guidance_weight,
@@ -245,13 +246,13 @@ def run_joint_density_training(
     if type(teacher_guidance) is not bool:
         raise JointDensityTrainingError("teacher_guidance must be boolean")
     if teacher_guidance and (
-        config.project.experiment != GUIDED_PILOT_EXPERIMENT
+        config.project.experiment not in (GUIDED_PILOT_EXPERIMENT, GUIDED_PAPER_EXPERIMENT)
         or config.training.total_transitions_per_seed != 300_000
         or config.vlc.execution_profile != "primary-serial-v1"
         or resume_checkpoint is not None
     ):
         raise JointDensityTrainingError(
-            "guided pilot requires its distinct 300k configuration and a fresh start"
+            "guided training requires a declared 300k experiment and a fresh start"
         )
     grouped = _sources_by_density(config, sources)
     destination = _prepare_run_root(

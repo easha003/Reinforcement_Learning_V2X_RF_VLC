@@ -41,6 +41,7 @@ from hybrid_v2x_rl.mean_field.policy_interface import (
 OPTICAL_TEACHER_THRESHOLD: Final = 1e-4
 IMITATION_PROBABILITY_THRESHOLD: Final = 0.5
 GUIDED_PILOT_EXPERIMENT: Final = "causal-teacher-guided-pilot-v1"
+GUIDED_PAPER_EXPERIMENT: Final = "paper-three-arm-guided-v1"
 GUIDANCE_INITIAL_WEIGHT: Final = 0.05
 GUIDANCE_DECAY_TRANSITIONS: Final = 150_000
 TRAIN_TRACE_IDS: Final = frozenset(
@@ -457,6 +458,7 @@ __all__ = [
     "GUIDANCE_DECAY_TRANSITIONS",
     "GUIDANCE_INITIAL_WEIGHT",
     "GUIDED_PILOT_EXPERIMENT",
+    "GUIDED_PAPER_EXPERIMENT",
     "OPTICAL_TEACHER_THRESHOLD",
     "TRAIN_TRACE_IDS",
     "OpticalImitationNetwork",

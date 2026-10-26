@@ -1,0 +1,22 @@
+{
+  "schema": "hybrid-rf-vlc-rl.causal-teacher-t3.v1",
+  "profile": "primary-serial-v1",
+  "densities": [10, 20, 30],
+  "development_replicates": [0, 101, 102, 103],
+  "window_starts": [0, 4492, 8984],
+  "frames_per_window": 8,
+  "imitation_train_starts": [0, 4492, 8984],
+  "imitation_train_frames": 8,
+  "imitation_seed": 1001,
+  "imitation_epochs": 40,
+  "imitation_batch_size": 1024,
+  "imitation_learning_rate": 0.001,
+  "bootstrap_replicates": 2000,
+  "bootstrap_seed": 20261019,
+  "minimum_causal_improvement": 0.1,
+  "maximum_density_regression": 0.1,
+  "maximum_resource_increase": 0.05,
+  "test_split_authorized": false,
+  "fresh_confirmation_authorized": false,
+  "automatic_full_training_authorized": false
+}

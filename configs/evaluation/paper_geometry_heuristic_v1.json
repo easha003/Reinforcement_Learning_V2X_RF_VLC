@@ -1,0 +1,12 @@
+{
+  "schema": "hybrid-rf-vlc-rl.paper-geometry-heuristic.v1",
+  "policy_name": "geometry-vlc-rf2",
+  "profile": "primary-serial-v1",
+  "reach_m": 9.5,
+  "minimum_fov_margin_rad": 0.9,
+  "reject_junction_spanning_path": true,
+  "fallback_action": "RF-2",
+  "uses_oracle_truth": false,
+  "uses_fitted_risk_model": false,
+  "threshold_selection": "fixed pre-existing geometry-baseline defaults; not selected on paper development or test outcomes"
+}

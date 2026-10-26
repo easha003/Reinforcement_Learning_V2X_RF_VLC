@@ -1,0 +1,21 @@
+{
+  "schema": "hybrid-rf-vlc-rl.paper-p2-postmortem.v1",
+  "scope": "exploratory density-20 development diagnosis only",
+  "profile": "primary-serial-v1",
+  "density": 20,
+  "development_replicates": [0, 101, 102, 103],
+  "window_starts": [0, 4492, 8984],
+  "frames_per_window": 8,
+  "policy_seed": 1001,
+  "causal_policy": "causal-t4-DUP-2",
+  "ppo_policy": "unguided-009",
+  "optical_history_max_age_s": 0.25,
+  "optical_admission_threshold": 0.01,
+  "fov_favorable_min_margin": 0.0,
+  "predicted_blockage_high_at": 0.5,
+  "rf_busy_bins": [0.25, 0.5],
+  "bootstrap_replicates": 2000,
+  "bootstrap_seed": 20261019,
+  "test_split_authorized": false,
+  "ppo_training_authorized": false
+}
