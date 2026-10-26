@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from paper_rf_only_ppo_job import LANES
 from run_paper_rf_only_ppo import (
     LAMBDAS,
     RUNS,
@@ -23,11 +24,19 @@ from hybrid_v2x_rl.mean_field.optical_execution import (
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_declared_runs_cover_both_lambdas_and_three_seeds() -> None:
-    assert LAMBDAS == (30, 100)
-    assert SEEDS == (1101, 1102, 1103)
+def test_declared_runs_cover_three_lambdas_and_five_seeds() -> None:
+    assert LAMBDAS == (10, 30, 100)
+    assert SEEDS == (1101, 1102, 1103, 1104, 1105)
     assert sorted(RUNS) == sorted(f"lambda{p}-seed{s}" for p in LAMBDAS for s in SEEDS)
     assert VLC_PRICE == RF_ONLY_VLC_ACTIVATION_PRICE == 0.01
+
+
+def test_lanes_deal_every_run_exactly_once() -> None:
+    runs = [run for lane in LANES.values() for run in lane]
+    assert sorted(runs) == sorted(RUNS)
+    assert sorted(len(lane) for lane in LANES.values()) == [7, 8]
+    for lane in LANES.values():
+        assert {RUNS[run][0] for run in lane[:3]} == set(LAMBDAS)
 
 
 def test_run_config_changes_only_price_multipliers_and_label() -> None:

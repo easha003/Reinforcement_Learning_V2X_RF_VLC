@@ -1,6 +1,7 @@
 # Paper RF-only PPO: retraining under the paper's main resource metric
 
-Status: frozen 2026-10-26 before any training or evaluation in this branch.
+Status: frozen 2026-10-26 before any training or evaluation in this branch;
+amended the same day (Amendment 1, below) before any checkpoint was evaluated.
 Branch `rf-only-ppo`, started from `f9d93fc` (paper campaign commit).
 
 ## Why this experiment exists
@@ -37,14 +38,10 @@ guidance.
 
 ## Runs
 
-| Run | Lambda | Policy seed |
-|---|---:|---:|
-| lambda30-seed1101 | 30 | 1101 |
-| lambda30-seed1102 | 30 | 1102 |
-| lambda30-seed1103 | 30 | 1103 |
-| lambda100-seed1101 | 100 | 1101 |
-| lambda100-seed1102 | 100 | 1102 |
-| lambda100-seed1103 | 100 | 1103 |
+Fifteen runs: fixed lambda 10, 30 and 100, each with policy seeds 1101–1105,
+named `lambda{lambda}-seed{seed}`. Lambda 10 is where the default dual ascent
+stayed in the earlier campaigns, so it tests under-pricing of misses under this
+reward; lambda 30 and 100 met the budget at VLC price 1.
 
 The smoke check uses `lambda30-seed1101` with the frozen smoke settings
 (2,048 rollout packets, three frames per trace, one iteration) and must show
@@ -73,7 +70,8 @@ The analysis reports, descriptively and on development traces only:
 - per lambda: seed means of the selected checkpoints;
 - the calibrated rule family (`causal-t3-DUP-4`, `causal-t4-DUP-2`,
   `causal-t4-DUP-3`, `causal-t4-RF-2`, `causal-t4-RF-3`) and the existing
-  price-1 PPO selections (lambda sweeps v1/v2) on the same windows;
+  price-1 PPO selections (lambda sweeps v1/v2, and the five unguided
+  dual-ascent seeds of the three-arm development evaluation) on the same windows;
 - resource cost at VLC prices 0, 0.3, 0.5 and 1 for every policy, recomputed
   from recorded action counts (sensitivity only; RF reservations remain the
   main metric).
@@ -87,7 +85,25 @@ may inform that roster; test outcomes may not inform anything here.
 
 ## Compute and monitoring
 
-Two lanes run in parallel after the smoke check (lambda 30 and lambda 100),
-each training its three seeds and then evaluating them. Expected wall time is
-about 12 hours on the Apple M2 (about 40 minutes per training run and about
-3 hours per run of development evaluation). The job is checked hourly.
+Two lanes run in parallel after the smoke check; the machine's 8 GB of memory
+rules out a third. The fifteen runs, ordered by seed and then lambda, are dealt
+round-robin to the lanes (8 and 7 runs). Each lane trains its runs and then
+evaluates them. Expected wall time is about 30 hours on the Apple M2 (about
+40 minutes per training run and about 3.1 hours per run of development
+evaluation). The job is checked hourly.
+
+## Amendment 1 (2026-10-26, before any checkpoint was evaluated)
+
+- Seeds extended from 1101–1103 to 1101–1105. Seed-to-seed spread in the
+  earlier campaigns was as large as the PPO-versus-rule differences, and the
+  dual-ascent reference campaign used five seeds.
+- Lambda 10 added, so that under-pricing of misses is tested under this reward
+  and not only under the price-1 reward.
+- Lanes split the runs round-robin instead of one lane per lambda.
+- The analysis also reports the five price-1 dual-ascent selections as
+  sensitivity.
+- The first launch (commit `296c6f2`, lambda 30/100 × seeds 1101–1103) was
+  stopped after two training iterations per run, before any checkpoint was
+  evaluated. Its files are archived under
+  `artifacts/logs/archive/paper-rf-only-ppo-3seed-aborted-20261026/` and are
+  not used.

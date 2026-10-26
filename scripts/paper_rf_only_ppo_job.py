@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Run the RF-only PPO campaign detached: smoke -> two parallel lambda lanes -> analysis.
+"""Run the RF-only PPO campaign detached: smoke -> two parallel lanes -> analysis.
 
-Each lane trains its three seeds and then evaluates them on development traces.
+The runs are dealt round-robin (ordered by seed, then lambda) to two lanes. Each
+lane trains its runs and then evaluates them on development traces.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from typing import Any
 from run_paper_rf_only_ppo import DEVELOPMENT, EVIDENCE, LAMBDAS, RUNS, SEEDS, status
 
 JOB_DIR = Path("artifacts/logs/paper-rf-only-ppo-job")
+ORDER = tuple(f"lambda{penalty}-seed{seed}" for seed in SEEDS for penalty in LAMBDAS)
+LANES = {"a": ORDER[0::2], "b": ORDER[1::2]}
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -30,9 +33,9 @@ def base_command(root: Path) -> list[str]:
     return [sys.executable, str(root / "scripts/run_paper_rf_only_ppo.py")]
 
 
-def lane_stages(root: Path, trace_root: Path, penalty: int) -> list[tuple[str, list[str], Path]]:
+def lane_stages(root: Path, trace_root: Path, lane: str) -> list[tuple[str, list[str], Path]]:
     base = base_command(root)
-    runs = [f"lambda{penalty}-seed{seed}" for seed in SEEDS]
+    runs = LANES[lane]
     if any(run not in RUNS for run in runs):
         raise ValueError("lane runs are not declared")
     plan = [(f"train-{run}", [*base, "train", "--trace-root", str(trace_root), "--run", run],
@@ -51,12 +54,12 @@ def run_stage(root: Path, destination: Path, name: str, command: list[str]) -> i
         return process.wait()
 
 
-def run_lane(root: Path, trace_root: Path, destination: Path, penalty: int) -> None:
-    path = destination / f"lane-lambda{penalty}.json"
+def run_lane(root: Path, trace_root: Path, destination: Path, lane: str) -> None:
+    path = destination / f"lane-{lane}.json"
     state: dict[str, Any] = {"lane_pid": os.getpid(), "started_unix": time.time(),
                              "running": True, "completed": [], "current": None}
     write_json(path, state)
-    for name, command, marker in lane_stages(root, trace_root, penalty):
+    for name, command, marker in lane_stages(root, trace_root, lane):
         if marker.exists():
             state["completed"].append(f"{name} (already complete)")
             continue
@@ -97,21 +100,21 @@ def supervise(root: Path, trace_root: Path, destination: Path) -> None:
     state["current"] = "lanes"
     write_json(destination / "state.json", state)
     lanes = {
-        penalty: subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve()), "lane", "--lambda", str(penalty),
+        lane: subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "lane", "--lane", lane,
              "--trace-root", str(trace_root)],
             cwd=root, stdin=subprocess.DEVNULL,
-            stdout=(destination / f"lane-lambda{penalty}.log").open("a", encoding="utf-8"),
+            stdout=(destination / f"lane-{lane}.log").open("a", encoding="utf-8"),
             stderr=subprocess.STDOUT,
         )
-        for penalty in LAMBDAS
+        for lane in LANES
     }
-    state["lane_pids"] = {str(penalty): process.pid for penalty, process in lanes.items()}
+    state["lane_pids"] = {lane: process.pid for lane, process in lanes.items()}
     write_json(destination / "state.json", state)
-    codes = {penalty: process.wait() for penalty, process in lanes.items()}
-    failed = [penalty for penalty, code in codes.items() if code != 0]
+    codes = {lane: process.wait() for lane, process in lanes.items()}
+    failed = [lane for lane, code in codes.items() if code != 0]
     if failed:
-        fail(f"lane-lambda{failed[0]}", codes[failed[0]])
+        fail(f"lane-{failed[0]}", codes[failed[0]])
     state["completed"].append("lanes")
     state["current"] = "analyze"
     write_json(destination / "state.json", state)
@@ -128,7 +131,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("launch", "supervise", "lane", "status"))
     parser.add_argument("--trace-root", type=Path)
-    parser.add_argument("--lambda", dest="penalty", type=int, choices=LAMBDAS)
+    parser.add_argument("--lane", choices=tuple(LANES))
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     destination = root / JOB_DIR
@@ -136,10 +139,10 @@ def main() -> None:
         state: dict[str, Any] = {}
         if (destination / "state.json").exists():
             state = json.loads((destination / "state.json").read_text(encoding="utf-8"))
-        for penalty in LAMBDAS:
-            lane = destination / f"lane-lambda{penalty}.json"
-            if lane.exists():
-                state[f"lane-lambda{penalty}"] = json.loads(lane.read_text(encoding="utf-8"))
+        for lane in LANES:
+            path = destination / f"lane-{lane}.json"
+            if path.exists():
+                state[f"lane-{lane}"] = json.loads(path.read_text(encoding="utf-8"))
         state["runs"] = status(root)
         print(json.dumps(state, indent=2, sort_keys=True), flush=True)
         return
@@ -147,9 +150,9 @@ def main() -> None:
         parser.error("launch/supervise/lane requires --trace-root")
     trace_root = args.trace_root.expanduser().resolve(strict=True)
     if args.command == "lane":
-        if args.penalty is None:
-            parser.error("lane requires --lambda")
-        run_lane(root, trace_root, destination, args.penalty)
+        if args.lane is None:
+            parser.error("lane requires --lane")
+        run_lane(root, trace_root, destination, args.lane)
         return
     if args.command == "launch":
         destination.mkdir(parents=True, exist_ok=False)

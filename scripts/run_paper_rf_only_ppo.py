@@ -40,8 +40,8 @@ EVIDENCE = Path("artifacts/evaluations/paper_rf_only_ppo_v1")
 DEVELOPMENT = EVIDENCE / "development"
 EVALUATIONS = Path("artifacts/evaluations")
 SCHEMA = "hybrid-rf-vlc-rl.paper-rf-only-ppo.v1"
-LAMBDAS = (30, 100)
-SEEDS = (1101, 1102, 1103)
+LAMBDAS = (10, 30, 100)
+SEEDS = (1101, 1102, 1103, 1104, 1105)
 RUNS: dict[str, tuple[int, int]] = {
     f"lambda{penalty}-seed{seed}": (penalty, seed) for penalty in LAMBDAS for seed in SEEDS
 }
@@ -64,6 +64,8 @@ PRICE1_RESULTS = {
                     "lambda100-seed1102", "lambda100-seed1103")
     },
 }
+# Price-1 dual-ascent runs (lambda stayed near 10) from the three-arm development evaluation.
+THREE_ARM_RESULT = EVALUATIONS / "paper_three_arm_development_v1/result.json"
 
 
 def run_config(root: Path, run: str) -> ProjectConfig:
@@ -400,6 +402,12 @@ def analyze(root: Path) -> dict[str, Any]:
         result = json.loads((root / path).read_text(encoding="utf-8"))
         selected = result["selection"]["selected"]
         price1[run] = {"checkpoint": selected, **_summary(result["results"][selected])}
+    three_arm = json.loads((root / THREE_ARM_RESULT).read_text(encoding="utf-8"))
+    for seed in SEEDS:
+        selected = three_arm["selections"][f"unguided-{seed}"]["selected"]
+        price1[f"lambda10dual-seed{seed}"] = {
+            "checkpoint": selected, **_summary(three_arm["results"][selected])
+        }
     summary = {
         "schema": SCHEMA + ".analysis",
         "main_metric": "rf_reservations_per_eligible_packet",
