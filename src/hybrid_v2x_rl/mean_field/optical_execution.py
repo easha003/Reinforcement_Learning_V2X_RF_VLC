@@ -34,16 +34,33 @@ def bundle_airtime_s(profile: str) -> float:
     raise ValueError("unknown optical execution profile")
 
 
+# The paper's RF-only resource metric prices a VLC activation at this token
+# value: the configuration requires a positive price, and 0.01 only breaks
+# exact ties between DUP-k and RF-k (docs/PAPER_RF_ONLY_PPO_PROTOCOL.md).
+RF_ONLY_VLC_ACTIVATION_PRICE = 0.01
+
+
+def declared_vlc_activation_prices(profile: str) -> tuple[float, ...]:
+    """Return the VLC activation prices the optical contract admits."""
+
+    if profile == "primary-serial-v1":
+        return (1.0, RF_ONLY_VLC_ACTIVATION_PRICE)
+    return (9.0,)
+
+
 def validate_optical_execution(config: ProjectConfig) -> None:
     profile = config.vlc.execution_profile
     if profile is None:
         return
-    expected_cost = 1.0 if profile == "primary-serial-v1" else 9.0
+    price_declared = any(
+        math.isclose(config.cost.vlc_activation, price)
+        for price in declared_vlc_activation_prices(profile)
+    )
     if (config.service.payload_bytes != 300
             or not math.isclose(config.service.deadline_s, 0.010)
             or not math.isclose(config.vlc.timing.airtime_s, 0.0024)
             or not math.isclose(config.vlc.receiver_fov_deg, 60)
-            or not math.isclose(config.cost.vlc_activation, expected_cost)
+            or not price_declared
             or not math.isclose(config.cost.rf_activation, 1.0)):
         raise ValueError("optical v1 execution requires its frozen timing, receiver and costs")
 
