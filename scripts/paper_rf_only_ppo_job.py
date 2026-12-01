@@ -10,15 +10,21 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
-from run_paper_rf_only_ppo import DEVELOPMENT, EVIDENCE, LAMBDAS, RUNS, SEEDS, status
+from run_paper_rf_only_ppo import DEVELOPMENT, EVIDENCE, LAMBDAS, RUNS, SEEDS, run_root, status
 
 JOB_DIR = Path("artifacts/logs/paper-rf-only-ppo-job")
+ARCHIVE = Path("artifacts/logs/archive")
+WATCH = Path("artifacts/logs/paper-final-watch/rf-analyze")
+# A nondeterministic recheck failure seen once (2026-10-26 19:31); retried once from scratch.
+TRANSIENT = "ConstraintDiagnosticsError: diagnostic actor no longer matches the rollout policy"
+MAX_ATTEMPTS = 2
 ORDER = tuple(f"lambda{penalty}-seed{seed}" for seed in SEEDS for penalty in LAMBDAS)
 LANES = {"a": ORDER[0::2], "b": ORDER[1::2]}
 
@@ -63,10 +69,22 @@ def run_lane(root: Path, trace_root: Path, destination: Path, lane: str) -> None
         if marker.exists():
             state["completed"].append(f"{name} (already complete)")
             continue
-        state.update({"current": name, "stage_started_unix": time.time()})
-        write_json(path, state)
-        exit_code = run_stage(root, destination, name, command)
-        if exit_code != 0:
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            state.update({"current": name, "stage_started_unix": time.time(), "attempt": attempt})
+            write_json(path, state)
+            exit_code = run_stage(root, destination, name, command)
+            if exit_code == 0:
+                break
+            log = (destination / f"{name}.log").read_text(encoding="utf-8")
+            if attempt < MAX_ATTEMPTS and TRANSIENT in log.rsplit("Traceback", 1)[-1]:
+                stamp = time.strftime("%Y%m%d-%H%M%S")
+                target = root / ARCHIVE / f"failed-{stamp}-{name}"
+                target.mkdir(parents=True)
+                shutil.copy(destination / f"{name}.log", target / f"{name}.log")
+                if name.startswith("train-"):
+                    shutil.move(str(run_root(root, name.removeprefix("train-"))), str(target))
+                state.setdefault("retries", []).append({"stage": name, "archived": str(target)})
+                continue
             state.update({"running": False, "failed": name, "exit_code": exit_code,
                           "finished_unix": time.time()})
             write_json(path, state)
@@ -127,9 +145,35 @@ def supervise(root: Path, trace_root: Path, destination: Path) -> None:
     write_json(destination / "state.json", state)
 
 
+def finish(root: Path, destination: Path) -> None:
+    """Wait until every lane reports success, then run the development analysis once."""
+
+    watch = root / WATCH
+    watch.mkdir(parents=True, exist_ok=True)
+    state: dict[str, Any] = {"pid": os.getpid(), "running": True, "completed": [],
+                             "started_unix": time.time()}
+    write_json(watch / "state.json", state)
+    while True:
+        lanes = [destination / f"lane-{lane}.json" for lane in LANES]
+        done = [json.loads(p.read_text(encoding="utf-8")) for p in lanes if p.exists()]
+        if len(done) == len(LANES) and all(
+            not d.get("running") and d.get("exit_code") == 0 for d in done
+        ):
+            break
+        time.sleep(300)
+    exit_code = run_stage(root, destination, "analyze", [*base_command(root), "analyze"])
+    if exit_code != 0:
+        state.update({"running": False, "failed": "analyze", "exit_code": exit_code})
+        write_json(watch / "state.json", state)
+        raise SystemExit(exit_code)
+    state.update({"running": False, "completed": ["analyze"], "exit_code": 0,
+                  "finished_unix": time.time()})
+    write_json(watch / "state.json", state)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("launch", "supervise", "lane", "status"))
+    parser.add_argument("command", choices=("launch", "supervise", "lane", "finish", "status"))
     parser.add_argument("--trace-root", type=Path)
     parser.add_argument("--lane", choices=tuple(LANES))
     args = parser.parse_args()
@@ -145,6 +189,9 @@ def main() -> None:
                 state[f"lane-{lane}"] = json.loads(path.read_text(encoding="utf-8"))
         state["runs"] = status(root)
         print(json.dumps(state, indent=2, sort_keys=True), flush=True)
+        return
+    if args.command == "finish":
+        finish(root, destination)
         return
     if args.trace_root is None:
         parser.error("launch/supervise/lane requires --trace-root")
